@@ -2,7 +2,7 @@
 
 Horas reais, medidas com timer e sem arredondar. Servem para recalcular o cronograma e medir o ganho do uso de IA.
 
-As linhas marcadas com * foram estimadas pelo log da sessão com o Claude (pausas de mais de 15 minutos não contam), porque o timer ainda não estava em uso.
+As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando não houve medição por timer. Pausas de mais de 15 minutos não contam.
 
 | Data | Bloco | Horas | O que foi feito | IA ajudou? |
 |------|-------|-------|-----------------|------------|
@@ -52,6 +52,7 @@ As linhas marcadas com * foram estimadas pelo log da sessão com o Claude (pausa
 | 25/11/2026 | 3 | 1,5 h* | "Papéis" em 4 PRs: trocar sócio ↔ administrador com mínimo de 2 administradores, travando as linhas dos administradores em ordem e contando de novo depois da trava, com testes de corrida (PR #125), rota com 409 para leitor e para menos de 2 administradores (PR #126), refatoração das ações de administrador na tela do membro (PR #127), botões em dois toques, frase do mínimo e saída da tela ao deixar de ser administrador (PR #128); limite de CPU do WSL para os testes não travarem o PC; deploy conferido de fora e teste no celular (promover, rebaixar, frase do mínimo); mutação à mão em cada PR | Sim |
 | 28/11/2026 | Manutenção | 0,75 h* | Avaliação de ferramentas de código para agentes (Graphify, Serena, CodeGraphContext, GitNexus, Repomix): o repositório é pequeno e só o LSP compensa; `typescript-language-server` fixo no devbox, plugin `typescript-lsp` do Claude Code e, no Codex, a ponte `mcp-language-server` só com as ferramentas de leitura; `AGENTS.md` com o LSP de cada agente e o e-mail noreply dos commits, e `CLAUDE.md` importando ele (PR #130) | Sim |
 | 28/11/2026 | Manutenção | 1,25 h* | Kiri no lugar do Docker Desktop: socket do Kiri no WSL e o Ryuk do Testcontainers achando o socket dentro da VM do Kiri (`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`), com as variáveis no `.bashrc`; `pnpm coverage` completo rodado com um vigia de memória, sem travar o PC (mínimo de 11,9 GB livres, 1194 testes); `expenseForm.ts` renomeado para `expenseDraft.ts`, que no disco do Windows colidia com `ExpenseForm.tsx` e quebrava o build do web e 21 testes (PR #132); `pnpm coverage` compilando os pacotes antes, sem o `dist` que só o CI gerava (PR #133) | Sim |
+| 28/11/2026 | 3 | 1,06 h* | Etapa 6 — Emergência: desenho e implementação do `admin-cli emergency-invite`, que cria um novo administrador e registra convite, auditoria, atividade e agendamento do push na mesma transação; documentação da reemissão e do efeito nas próximas votações; 118 testes focados passaram, incluindo integração com PostgreSQL 18 local; PR #135 mesclado com CI verde | Sim |
 
 ## Total por bloco
 
@@ -62,7 +63,7 @@ As linhas marcadas com * foram estimadas pelo log da sessão com o Claude (pausa
 | 1B. Domínio completo | 14 h | 1,5 h |
 | 2A. Persistência dos sócios | 15 h | 3,5 h |
 | 2B. Persistência completa | 8 h | 7,0 h |
-| 3. Autenticação e auditoria | 22 h | 9,5 h |
+| 3. Autenticação e auditoria | 22 h | 10,56 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 3,25 h |
