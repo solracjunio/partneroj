@@ -197,6 +197,29 @@ describe("listFeed", () => {
     });
   });
 
+  it("lists a server activity about a member, with no actor", async () => {
+    const s = await seed();
+    await app.db.insert(activities).values({
+      partnershipId: s.partnershipId,
+      action: "emergency_admin_created",
+      targetMemberId: s.maria,
+    });
+    const { rows } = await feedOf(s, s.joao);
+    expect(rows[0]).toMatchObject({
+      action: "emergency_admin_created",
+      actor: null,
+      targetMember: { id: s.maria, name: "Maria" },
+      unread: true,
+      entry: null,
+    });
+    expect(
+      await countUnread(app.db, {
+        partnershipId: s.partnershipId,
+        memberId: s.joao,
+      }),
+    ).toBe(1);
+  });
+
   it("is unread until read, and never unread for its own actor", async () => {
     const s = await seed();
     await spend(s);

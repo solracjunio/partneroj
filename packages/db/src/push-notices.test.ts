@@ -8,12 +8,18 @@ import { createPartnership } from "./partnerships.js";
 import { addCategories, createProject } from "./projects.js";
 import {
   deliveryTarget,
+  emergencyNotice,
   entryNotice,
   forgetSubscription,
 } from "./push-notices.js";
 import { saveSubscription } from "./push-subscriptions.js";
 import { reverseEntry } from "./reversals.js";
-import { categories, pushSubscriptions, sessions } from "./schema.js";
+import {
+  activities,
+  categories,
+  pushSubscriptions,
+  sessions,
+} from "./schema.js";
 import { findSession, SESSION_IDLE_DAYS } from "./sessions.js";
 import {
   connectAsApp,
@@ -214,6 +220,53 @@ describe("entryNotice", () => {
     expect(
       await entryNotice(app.db, "01a1c25b-7bf8-7cea-b37d-5194960ba97f"),
     ).toBeNull();
+  });
+});
+
+describe("emergencyNotice", () => {
+  /** The server's activity about a new admin, as emergency-invite writes it. */
+  async function emergencyActivity(s: Seed): Promise<string> {
+    const [row] = await t.db
+      .insert(activities)
+      .values({
+        partnershipId: s.partnershipId,
+        action: "emergency_admin_created",
+        targetMemberId: s.leo,
+      })
+      .returning({ id: activities.id });
+    return row!.id;
+  }
+
+  it("tells every live phone of the partnership, with no author left out", async () => {
+    const s = await seed();
+    const joao = await subscribedPhone(s.joao);
+    const leo = await subscribedPhone(s.leo);
+    const revoked = await subscribedPhone(s.maria);
+    await t.db
+      .update(sessions)
+      .set({ revokedAt: new Date() })
+      .where(eq(sessions.id, revoked.sessionId));
+    const other = await seed("Outra Obra");
+    await subscribedPhone(other.maria);
+
+    const notice = await emergencyNotice(app.db, await emergencyActivity(s));
+    expect(notice?.subscriptionIds).toEqual(
+      [joao.subscriptionId, leo.subscriptionId].sort(),
+    );
+    expect(notice?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it("gives null for an activity that is not an emergency", async () => {
+    const s = await seed();
+    const [joined] = await t.db
+      .insert(activities)
+      .values({
+        partnershipId: s.partnershipId,
+        actorId: s.leo,
+        action: "member_joined",
+      })
+      .returning({ id: activities.id });
+    expect(await emergencyNotice(app.db, joined!.id)).toBeNull();
   });
 });
 
