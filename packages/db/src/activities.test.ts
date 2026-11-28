@@ -45,6 +45,52 @@ describe("activities", () => {
     });
     expect(await pgErrorCode(insert)).toBe("23514");
   });
+
+  it("records a server activity about a member, with no actor", async () => {
+    const { partnershipId, memberId } = await seed();
+    const insert = t.db.insert(activities).values({
+      partnershipId,
+      action: "emergency_admin_created",
+      targetMemberId: memberId,
+    });
+    expect(await pgErrorCode(insert)).toBe("no error");
+  });
+
+  it("refuses a server activity without the member it is about", async () => {
+    const { partnershipId } = await seed();
+    const insert = t.db.insert(activities).values({
+      partnershipId,
+      action: "emergency_admin_created",
+    });
+    expect(await pgErrorCode(insert)).toBe("23514");
+  });
+
+  it("refuses a server activity with an actor", async () => {
+    const { partnershipId, memberId } = await seed();
+    const insert = t.db.insert(activities).values({
+      partnershipId,
+      actorId: memberId,
+      action: "emergency_admin_created",
+      targetMemberId: memberId,
+    });
+    expect(await pgErrorCode(insert)).toBe("23514");
+  });
+
+  it("refuses a member's activity without its actor, or with a target", async () => {
+    const { partnershipId, memberId } = await seed();
+    const noActor = t.db.insert(activities).values({
+      partnershipId,
+      action: "member_joined",
+    });
+    expect(await pgErrorCode(noActor)).toBe("23514");
+    const withTarget = t.db.insert(activities).values({
+      partnershipId,
+      actorId: memberId,
+      action: "member_joined",
+      targetMemberId: memberId,
+    });
+    expect(await pgErrorCode(withTarget)).toBe("23514");
+  });
 });
 
 describe("activity reads", () => {
