@@ -53,6 +53,7 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 28/11/2026 | Manutenção | 0,75 h* | Avaliação de ferramentas de código para agentes (Graphify, Serena, CodeGraphContext, GitNexus, Repomix): o repositório é pequeno e só o LSP compensa; `typescript-language-server` fixo no devbox, plugin `typescript-lsp` do Claude Code e, no Codex, a ponte `mcp-language-server` só com as ferramentas de leitura; `AGENTS.md` com o LSP de cada agente e o e-mail noreply dos commits, e `CLAUDE.md` importando ele (PR #130) | Sim |
 | 28/11/2026 | Manutenção | 1,25 h* | Kiri no lugar do Docker Desktop: socket do Kiri no WSL e o Ryuk do Testcontainers achando o socket dentro da VM do Kiri (`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`), com as variáveis no `.bashrc`; `pnpm coverage` completo rodado com um vigia de memória, sem travar o PC (mínimo de 11,9 GB livres, 1194 testes); `expenseForm.ts` renomeado para `expenseDraft.ts`, que no disco do Windows colidia com `ExpenseForm.tsx` e quebrava o build do web e 21 testes (PR #132); `pnpm coverage` compilando os pacotes antes, sem o `dist` que só o CI gerava (PR #133) | Sim |
 | 28/11/2026 | 3 | 1,06 h* | Etapa 6 — Emergência: desenho e implementação do `admin-cli emergency-invite`, que cria um novo administrador e registra convite, auditoria, atividade e agendamento do push na mesma transação; documentação da reemissão e do efeito nas próximas votações; 118 testes focados passaram, incluindo integração com PostgreSQL 18 local; PR #135 mesclado com CI verde | Sim |
+| 28/11/2026 | Manutenção | 1,72 h* | Divisão do PR #135 em 3 PRs montada e conferida, e abandonada: o `main` já tinha o registro de horas (PR #136) e a divisão exigia force-push no `main`; testes diretos da restrição nova de `activities`, do feed com atividade sem autor e do `emergencyNotice` (PR #138); conta `agentes` do WSL no grupo `kiri` e variáveis do Testcontainers no `.bashrc`, com os testes de banco rodando pelo Kiri, documentado no `AGENTS.md` (PR #137); falha intermitente de tempo no CI do `main` (`choices.controller`), que passou ao rodar de novo | Sim |
 
 ## Total por bloco
 
@@ -66,4 +67,4 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 3. Autenticação e auditoria | 22 h | 10,56 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
-| Manutenção (fora do plano) | — | 3,25 h |
+| Manutenção (fora do plano) | — | 4,97 h |
