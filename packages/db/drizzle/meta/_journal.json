@@ -134,6 +134,13 @@
       "when": 1795893872222,
       "tag": "0018_emergency_admin_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796050599209,
+      "tag": "0019_audit_partnership",
+      "breakpoints": true
     }
   ]
 }

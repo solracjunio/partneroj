@@ -16,14 +16,20 @@ export interface TestDatabase {
   stop(): Promise<void>;
 }
 
-/** Same image as docker-compose.yml, so tests run on the production engine. */
-export async function startTestDatabase(): Promise<TestDatabase> {
+/**
+ * Same image as docker-compose.yml, so tests run on the production engine.
+ * A test of a migration passes its own `migrate`, to stop at the schema
+ * before it.
+ */
+export async function startTestDatabase(
+  migrate: (db: Database) => Promise<void> = runMigrations,
+): Promise<TestDatabase> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(
     "postgres:18-alpine",
   ).start();
   const connectionString = container.getConnectionUri();
   const db = createDatabase(connectionString);
-  await runMigrations(db);
+  await migrate(db);
   return {
     db,
     connectionString,

@@ -70,6 +70,7 @@ export async function createPartnership(
 
     await tx.insert(auditLog).values([
       {
+        partnershipId: partnership!.id,
         actorId: input.actorId,
         action: "partnership.create",
         entityId: partnership!.id,
@@ -79,6 +80,7 @@ export async function createPartnership(
         },
       },
       ...created.map((m) => ({
+        partnershipId: partnership!.id,
         actorId: input.actorId,
         action: "member.create",
         entityId: m.id,
@@ -142,6 +144,7 @@ export async function setEntryBallotRule(
       .set({ entryBallotRule: input.rule })
       .where(eq(partnerships.id, input.partnershipId));
     await tx.insert(auditLog).values({
+      partnershipId: input.partnershipId,
       actorId: input.actorId,
       action: "partnership.set_entry_ballot_rule",
       entityId: input.partnershipId,

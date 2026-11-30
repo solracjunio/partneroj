@@ -71,6 +71,7 @@ export async function revokeAccess(
       .returning({ id: invites.id });
 
     await tx.insert(auditLog).values({
+      partnershipId: input.partnershipId,
       actorId: input.actorId,
       action: "member_access.revoke",
       entityId: member.id,

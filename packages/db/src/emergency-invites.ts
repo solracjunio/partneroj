@@ -17,6 +17,7 @@ export async function createEmergencyInvite(
       .returning({ id: members.id });
     const memberId = member!.id;
     await tx.insert(auditLog).values({
+      partnershipId: input.partnershipId,
       actorId: null,
       action: "member.emergency_create",
       entityId: memberId,

@@ -74,6 +74,7 @@ export async function changeRole(
       .set({ role: input.role })
       .where(eq(members.id, member.id));
     await tx.insert(auditLog).values({
+      partnershipId: input.partnershipId,
       actorId: input.actorId,
       action: "member.role_change",
       entityId: member.id,

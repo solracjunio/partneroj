@@ -54,6 +54,7 @@ export async function recordEntryIn(
   });
 
   await tx.insert(auditLog).values({
+    partnershipId: project!.partnershipId,
     actorId: row!.authorId,
     action: row!.reversalOf ? "entry.reverse" : "entry.record",
     entityId: row!.id,
