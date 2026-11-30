@@ -13,6 +13,13 @@ export {
   type ChoiceRefusal,
 } from "./accounts-categories.js";
 export {
+  listAudit,
+  type AuditPage,
+  type AuditRow,
+  type AuditTarget,
+} from "./audit.js";
+export type { AuditValues } from "./audit-details.js";
+export {
   projectBalances,
   type PartnerBalanceRow,
   type ProjectBalances,
