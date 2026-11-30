@@ -31,16 +31,19 @@ export function liveSession(): SQL {
  * progress and then sees what it revoked (member-access.ts). FOR SHARE,
  * not FOR UPDATE, so ways in don't block each other: two phones of one
  * member signing in at once both go on. No test tells the two apart.
+ * Returns the member's partnership, for the audit of the way in. The
+ * member must exist: members are never deleted.
  */
 export async function holdMember(
   tx: Transaction,
   memberId: string,
-): Promise<void> {
-  await tx
-    .select({ id: members.id })
+): Promise<string> {
+  const [member] = await tx
+    .select({ partnershipId: members.partnershipId })
     .from(members)
     .where(eq(members.id, memberId))
     .for("share");
+  return member!.partnershipId;
 }
 
 /** The browser that signs in, from its User-Agent. */

@@ -94,7 +94,7 @@ export async function registerPasskey(
         .where(eq(sessions.id, input.sessionId));
       if (owner === undefined) throw new PasskeyRefused("challenge-not-usable");
       // Before the check: a revoke in progress ends this session first.
-      await holdMember(tx, owner.memberId);
+      const partnershipId = await holdMember(tx, owner.memberId);
 
       // One UPDATE checks and uses the challenge: a second answer with the
       // same challenge waits for this row's lock, then finds it used. Only
@@ -129,6 +129,7 @@ export async function registerPasskey(
       // The public key stays out: it is in the row, and says nothing to
       // whoever reads the audit.
       await tx.insert(auditLog).values({
+        partnershipId,
         actorId: used.memberId,
         action: "credential.register",
         entityId: row!.id,
@@ -243,7 +244,7 @@ export async function signInWithPasskey(
       .where(eq(credentials.credentialId, input.credentialId));
     if (owner === undefined) throw new PasskeyRefused("passkey-not-usable");
     // Before the check: a revoke in progress ends this passkey first.
-    await holdMember(tx, owner.memberId);
+    const partnershipId = await holdMember(tx, owner.memberId);
 
     // SimpleWebAuthn compared the counter with the one the API read
     // before; two sign-ins with the same answer's counter both pass that.
@@ -268,6 +269,7 @@ export async function signInWithPasskey(
     const device = input.device ?? {};
     const session = await openSession(tx, passkey.memberId, device);
     await tx.insert(auditLog).values({
+      partnershipId,
       actorId: passkey.memberId,
       action: "credential.login",
       entityId: passkey.id,

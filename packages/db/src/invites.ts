@@ -84,9 +84,16 @@ export async function insertInvite(
       createdBy,
     })
     .returning();
+  // From the member, not a parameter: createInvite, on the server, knows
+  // no partnership, and this one can't disagree with the invite.
+  const [member] = await tx
+    .select({ partnershipId: members.partnershipId })
+    .from(members)
+    .where(eq(members.id, memberId));
   // The hash stays out of the audit, which people read: the fields are
   // listed one by one, so a new column doesn't slip in unnoticed.
   await tx.insert(auditLog).values({
+    partnershipId: member!.partnershipId,
     actorId: createdBy,
     action: "invite.create",
     entityId: invite!.id,
@@ -166,6 +173,7 @@ export async function acceptInvite(
     }
 
     await tx.insert(auditLog).values({
+      partnershipId: invite.partnershipId,
       actorId: invite.memberId,
       action: "invite.accept",
       entityId: invite.id,

@@ -87,6 +87,7 @@ export async function addReceipt(
     }
 
     await tx.insert(auditLog).values({
+      partnershipId: input.partnershipId,
       actorId: input.uploadedBy,
       action: "receipt.add",
       entityId: row.id,

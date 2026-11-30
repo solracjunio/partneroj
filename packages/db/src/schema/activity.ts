@@ -82,9 +82,19 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: id(),
+    /**
+     * Whose audit the row belongs to. Stored, not found through the actor
+     * or the entity: a server command has no actor, and each action is
+     * about a different table.
+     *
+     * Every write fills it (audit-partnership.test.ts). It takes null only
+     * until the migration after 0019: schema changes come in two steps,
+     * so the code before still writes after a rollback.
+     */
+    partnershipId: uuid().references(() => partnerships.id),
     /** Null for a command run on the server (emergency procedure). */
     actorId: uuid().references(() => members.id),
-    /** What happened, as entity.verb: "entry.record", "session.revoke". */
+    /** What happened, as entity.verb: "entry.record", "invite.accept". */
     action: text().notNull(),
     entityId: uuid().notNull(),
     before: jsonb(),
@@ -93,6 +103,8 @@ export const auditLog = pgTable(
   },
   (t) => [
     index("audit_log_entity_idx").on(t.entityId),
+    // Read one partnership, newest first, as the feed above.
+    index("audit_log_partnership_idx").on(t.partnershipId, t.id.desc()),
     check(
       "audit_log_action_format",
       sql`${t.action} ~ '^[a-z]+(_[a-z]+)*\\.[a-z]+(_[a-z]+)*$'`,

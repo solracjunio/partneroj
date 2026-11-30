@@ -102,6 +102,7 @@ export async function createProject(
     await tx.insert(weights).values(rows);
 
     await tx.insert(auditLog).values({
+      partnershipId: input.partnershipId,
       actorId: input.actorId,
       action: "project.create",
       entityId: project!.id,
@@ -152,6 +153,7 @@ export async function addCategories(
     if (added.length > 0) {
       await tx.insert(auditLog).values(
         added.map((c) => ({
+          partnershipId: input.partnershipId,
           actorId: input.actorId,
           action: "category.create",
           entityId: c.id,

@@ -58,7 +58,7 @@ describe("the audit log is insert-only", () => {
 });
 
 describe("audit actions", () => {
-  it.each(["entry.record", "session.revoke", "member_role.change"])(
+  it.each(["entry.record", "invite.accept", "member_access.revoke"])(
     "accepts %s",
     async (action) => {
       const insert = t.db

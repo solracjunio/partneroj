@@ -61,7 +61,8 @@ done
 
 # Insert-only tables (migrations 0002 and 0005) with time-ordered uuidv7
 # ids: the restored rows must be exactly the production rows up to the
-# newest restored id. A row changed or removed later breaks the hash.
+# newest restored id. A row changed or removed later breaks the hash, and
+# so does a migration that adds a column or fills old rows (operacao.md).
 for table in entries audit_log; do
   # uuid has no max(); the newest is the last one in id order.
   newest=$(restored -c "select id from $table order by id desc limit 1")

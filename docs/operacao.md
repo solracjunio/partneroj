@@ -286,8 +286,10 @@ Ele pede a senha do restic (a mesma do `.env`).
 O teste restaura o snapshot num Postgres novo e vazio, que só existe dentro do container e some no fim. Produção é só lida. O teste confere:
 
 - se o restore termina sem erro e todas as tabelas podem ser lidas;
-- se `entries` e `audit_log`, que só recebem inserções e têm ids em ordem de tempo (uuidv7), são **idênticos** em produção até o último id do backup. Uma linha alterada ou apagada depois do backup muda o hash;
+- se `entries` e `audit_log`, que no app só recebem inserções e têm ids em ordem de tempo (uuidv7), são **idênticos** em produção até o último id do backup. Uma linha alterada ou apagada depois do backup muda o hash;
 - **a regra de ouro**, assim que o relatório de saldos existir (bloco 4).
+
+O hash é da linha inteira. Uma migration que acrescenta uma coluna a uma dessas tabelas, ou preenche linhas antigas, faz um snapshot feito **antes** dela sair como `DIFFERENT from production` sem que ninguém tenha adulterado nada. É o caso da `0019`, que criou e preencheu `audit_log.partnership_id`. Vale também para o `pre-deploy` daquele deploy e para o teste semanal, que usa o snapshot mais recente. Para conferir a auditoria, use um snapshot feito depois.
 
 ```sh
 cd ~/partneroj

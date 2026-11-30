@@ -96,6 +96,7 @@ export async function createChoice(
       .values({ partnershipId: actor.partnershipId, name: clean })
       .returning(columns(kind));
     await tx.insert(auditLog).values({
+      partnershipId: actor.partnershipId,
       actorId: actor.memberId,
       action: `${kind}.create`,
       entityId: created!.id,
@@ -119,6 +120,7 @@ export async function renameChoice(
     if (current.name === clean) return current;
     const changed = await update(tx, kind, id, { name: clean });
     await tx.insert(auditLog).values({
+      partnershipId: actor.partnershipId,
       actorId: actor.memberId,
       action: `${kind}.rename`,
       entityId: id,
@@ -231,6 +233,7 @@ async function auditArchive(
   after: Choice,
 ): Promise<void> {
   await tx.insert(auditLog).values({
+    partnershipId: actor.partnershipId,
     actorId: actor.memberId,
     action: `${kind}.${after.archivedAt === null ? "restore" : "archive"}`,
     entityId: after.id,
