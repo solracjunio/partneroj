@@ -54,6 +54,8 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 28/11/2026 | Manutenção | 1,25 h* | Kiri no lugar do Docker Desktop: socket do Kiri no WSL e o Ryuk do Testcontainers achando o socket dentro da VM do Kiri (`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`), com as variáveis no `.bashrc`; `pnpm coverage` completo rodado com um vigia de memória, sem travar o PC (mínimo de 11,9 GB livres, 1194 testes); `expenseForm.ts` renomeado para `expenseDraft.ts`, que no disco do Windows colidia com `ExpenseForm.tsx` e quebrava o build do web e 21 testes (PR #132); `pnpm coverage` compilando os pacotes antes, sem o `dist` que só o CI gerava (PR #133) | Sim |
 | 28/11/2026 | 3 | 1,06 h* | Etapa 6 — Emergência: desenho e implementação do `admin-cli emergency-invite`, que cria um novo administrador e registra convite, auditoria, atividade e agendamento do push na mesma transação; documentação da reemissão e do efeito nas próximas votações; 118 testes focados passaram, incluindo integração com PostgreSQL 18 local; PR #135 mesclado com CI verde | Sim |
 | 28/11/2026 | Manutenção | 1,72 h* | Divisão do PR #135 em 3 PRs montada e conferida, e abandonada: o `main` já tinha o registro de horas (PR #136) e a divisão exigia force-push no `main`; testes diretos da restrição nova de `activities`, do feed com atividade sem autor e do `emergencyNotice` (PR #138); conta `agentes` do WSL no grupo `kiri` e variáveis do Testcontainers no `.bashrc`, com os testes de banco rodando pelo Kiri, documentado no `AGENTS.md` (PR #137); falha intermitente de tempo no CI do `main` (`choices.controller`), que passou ao rodar de novo | Sim |
+| 30/11/2026 | Manutenção | 0,25 h* | Retomada pelo ai-memory e fechamento das horas de 28/11 (PR #139); `AGENTS.md` com o estilo de resposta, o quiz e o modo Learning, e o estilo `Explanatory` fixado no `.claude/settings.json` (PR #140) | Sim |
+| 30/11/2026 | 3 | 3,21 h* | Etapa 7 — Auditoria, começo: mapeamento e desenho (sociedade gravada em cada registro, só os campos liberados por ação na leitura, aviso de troca de papel num PR no fim); `audit_log.partnership_id` em duas etapas: a migration `0019` cria a coluna aceitando nulo e preenche os registros antigos pela entidade, com o trigger de só inserção desligado apenas no preenchimento, inclusive a ação antiga `session.revoke`, que a revisão pegou fora da cobertura (PR #141); a `0020` torna a coluna obrigatória, começada no OpenCode e concluída no Claude Code, com a migration regerada pelo drizzle-kit (PR #142); mutação à mão nos dois; dois deploys, com nenhum registro sem sociedade depois da `0019` e a coluna `not null` conferida depois da `0020` | Sim |
 
 ## Total por bloco
 
@@ -64,7 +66,7 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 1B. Domínio completo | 14 h | 1,5 h |
 | 2A. Persistência dos sócios | 15 h | 3,5 h |
 | 2B. Persistência completa | 8 h | 7,0 h |
-| 3. Autenticação e auditoria | 22 h | 10,56 h |
+| 3. Autenticação e auditoria | 22 h | 13,77 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
-| Manutenção (fora do plano) | — | 4,97 h |
+| Manutenção (fora do plano) | — | 5,22 h |
