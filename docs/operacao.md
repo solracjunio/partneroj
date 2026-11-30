@@ -71,6 +71,8 @@ ssh partneroj 'cd ~/partneroj && docker compose -f infra/production/compose.yml 
 
 **Voltar a uma versão anterior:** `infra/production/deploy.sh <commit>`. Isso só desfaz o código. Uma migration já aplicada continua no banco, e por isso as mudanças de schema seguem a regra do plano: compatíveis, em duas etapas (expandir e depois contrair). Se uma migration estragou dados, restaure o backup `pre-deploy` daquele deploy (a seção [Restaurar de verdade](#restaurar-de-verdade)).
 
+Depois da `0020`, dá para voltar no máximo ao commit da `0019` ([#141](https://github.com/solracjunio/partneroj/pull/141)). O código anterior a ele não grava `audit_log.partnership_id`, e toda ação auditada falha.
+
 ## Sociedade e convites pelo servidor
 
 Algumas coisas não dá para fazer pelo app: criar a primeira sociedade e os primeiros convites, quando ninguém tem sessão ainda, e o procedimento de emergência. O `admin-cli` faz isso no servidor. Ele conecta com o login da aplicação (`partneroj_api`), não com o dono das tabelas, e registra cada mudança na auditoria com autor nulo. É assim que a auditoria distingue um comando do servidor de uma ação de um sócio.

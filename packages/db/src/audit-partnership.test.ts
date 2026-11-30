@@ -1,8 +1,7 @@
 // Every write that audits stores whose audit it is. One partnership goes
-// through all of them, while another one sits beside it. The column still
-// takes null (migration 0019), so this test is what requires it.
+// through all of them, while another one sits beside it.
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -170,9 +169,10 @@ describe("the partnership of each audit row", () => {
     const ours = await partnership("Obra Teste");
     await doEverything(ours);
 
-    // Filtered here, not in the query: SQL's <> would drop a null row.
-    const all = await t.db.select().from(auditLog);
-    const rows = all.filter((row) => row.partnershipId !== other.id);
+    const rows = await t.db
+      .select()
+      .from(auditLog)
+      .where(ne(auditLog.partnershipId, other.id));
     expect(new Set(rows.map((row) => row.partnershipId))).toEqual(
       new Set([ours.id]),
     );

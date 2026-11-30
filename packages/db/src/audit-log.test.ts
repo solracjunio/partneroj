@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLog } from "./schema.js";
+import { auditLog, partnerships } from "./schema.js";
 import {
   pgErrorCode,
   startTestDatabase,
@@ -8,8 +8,14 @@ import {
 } from "./testing.js";
 
 let t: TestDatabase;
+let partnershipId: string;
 beforeAll(async () => {
   t = await startTestDatabase();
+  const [partnership] = await t.db
+    .insert(partnerships)
+    .values({ name: "Obra Teste" })
+    .returning({ id: partnerships.id });
+  partnershipId = partnership!.id;
 });
 afterAll(async () => {
   await t?.stop();
@@ -20,6 +26,7 @@ async function seedAudit() {
   const [row] = await t.db
     .insert(auditLog)
     .values({
+      partnershipId,
       action: "invite.create",
       entityId: "01900000-0000-7000-8000-000000000000",
       after: { role: "admin" },
@@ -61,9 +68,11 @@ describe("audit actions", () => {
   it.each(["entry.record", "invite.accept", "member_access.revoke"])(
     "accepts %s",
     async (action) => {
-      const insert = t.db
-        .insert(auditLog)
-        .values({ action, entityId: "01900000-0000-7000-8000-000000000000" });
+      const insert = t.db.insert(auditLog).values({
+        partnershipId,
+        action,
+        entityId: "01900000-0000-7000-8000-000000000000",
+      });
       expect(await pgErrorCode(insert)).toBe("no error");
     },
   );
@@ -71,9 +80,11 @@ describe("audit actions", () => {
   it.each(["record", "Entry.Record", "entry.record.again", "entry."])(
     "refuses %s",
     async (action) => {
-      const insert = t.db
-        .insert(auditLog)
-        .values({ action, entityId: "01900000-0000-7000-8000-000000000000" });
+      const insert = t.db.insert(auditLog).values({
+        partnershipId,
+        action,
+        entityId: "01900000-0000-7000-8000-000000000000",
+      });
       expect(await pgErrorCode(insert)).toBe("23514");
     },
   );
