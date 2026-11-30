@@ -56,6 +56,8 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 28/11/2026 | Manutenção | 1,72 h* | Divisão do PR #135 em 3 PRs montada e conferida, e abandonada: o `main` já tinha o registro de horas (PR #136) e a divisão exigia force-push no `main`; testes diretos da restrição nova de `activities`, do feed com atividade sem autor e do `emergencyNotice` (PR #138); conta `agentes` do WSL no grupo `kiri` e variáveis do Testcontainers no `.bashrc`, com os testes de banco rodando pelo Kiri, documentado no `AGENTS.md` (PR #137); falha intermitente de tempo no CI do `main` (`choices.controller`), que passou ao rodar de novo | Sim |
 | 30/11/2026 | Manutenção | 0,25 h* | Retomada pelo ai-memory e fechamento das horas de 28/11 (PR #139); `AGENTS.md` com o estilo de resposta, o quiz e o modo Learning, e o estilo `Explanatory` fixado no `.claude/settings.json` (PR #140) | Sim |
 | 30/11/2026 | 3 | 3,21 h* | Etapa 7 — Auditoria, começo: mapeamento e desenho (sociedade gravada em cada registro, só os campos liberados por ação na leitura, aviso de troca de papel num PR no fim); `audit_log.partnership_id` em duas etapas: a migration `0019` cria a coluna aceitando nulo e preenche os registros antigos pela entidade, com o trigger de só inserção desligado apenas no preenchimento, inclusive a ação antiga `session.revoke`, que a revisão pegou fora da cobertura (PR #141); a `0020` torna a coluna obrigatória, começada no OpenCode e concluída no Claude Code, com a migration regerada pelo drizzle-kit (PR #142); mutação à mão nos dois; dois deploys, com nenhum registro sem sociedade depois da `0019` e a coluna `not null` conferida depois da `0020` | Sim |
+| 30/11/2026 | Manutenção | 0,54 h* | Fechamento do PR #142 (horas no PR #143, status no ai-memory e limpeza das branches); avaliação de cofre para os segredos da infra, sem mudar o repositório; retomada pelo ai-memory | Sim |
+| 30/11/2026 | 3 | 1,39 h* | Etapa 7 — Auditoria, `listAudit` no `db`: desenho aprovado (cada ação libera só os campos listados, o motivo do estorno e a regra de votação entre eles, e o alvo aparece pelo nome de hoje); testes antes do código, um deles relendo todas as gravações reais sem sair hash, passkey, aparelho nem outros ids; mutação à mão e revisão por um agente à parte (PR #144) | Sim |
 
 ## Total por bloco
 
@@ -66,7 +68,7 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 1B. Domínio completo | 14 h | 1,5 h |
 | 2A. Persistência dos sócios | 15 h | 3,5 h |
 | 2B. Persistência completa | 8 h | 7,0 h |
-| 3. Autenticação e auditoria | 22 h | 13,77 h |
+| 3. Autenticação e auditoria | 22 h | 15,16 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
-| Manutenção (fora do plano) | — | 5,22 h |
+| Manutenção (fora do plano) | — | 5,76 h |
