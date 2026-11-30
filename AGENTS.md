@@ -39,6 +39,34 @@ No Codex só as ferramentas de leitura estão ligadas (`definition`, `references
 
 Não adicione outro indexador de código (Serena, GitNexus, CodeGraphContext e afins) sem combinar antes: o repositório é pequeno, e cada um traz dependências de terceiros.
 
+## Estilo de resposta, quiz e modo Learning
+
+As regras de aprendizado estão no [ADR 0003](docs/adr/0003-uso-de-ia-no-desenvolvimento.md): explicar o código e as decisões, quiz de 5 perguntas no fim de cada bloco e modo Learning no bloco seguinte quando o resultado for menor que 3/5. Leia o ADR antes de começar ou fechar um bloco.
+
+| Agente       | Modo normal                                                                            | Modo Learning                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Claude Code  | Output style `Explanatory`, fixado em [`.claude/settings.json`](.claude/settings.json) | `/config` → Output style → `Learning` (vale a partir da sessão seguinte)                                   |
+| Outro agente | Seguir o "Modo normal" abaixo                                                          | Seguir o "Modo Learning" abaixo quando o desenvolvedor disser "modo Learning", até ele dizer "modo normal" |
+
+**Modo normal:** antes e depois de escrever código, inclua blocos curtos como este, com 2 ou 3 pontos sobre este código e as decisões dele, e não sobre programação em geral:
+
+```
+★ Insight ─────────────────────────────────────
+- ...
+─────────────────────────────────────────────────
+```
+
+**Modo Learning:** além dos blocos de Insight, deixe para o desenvolvedor escrever os trechos de 2 a 10 linhas em que há uma decisão de verdade (uma regra de negócio, uma restrição, um tratamento de erro). Monte o resto, marque o lugar com `TODO(human)`, peça a contribuição neste formato e pare até ele responder:
+
+```
+● Learn by Doing
+Contexto: o que já está pronto e por que esta decisão importa.
+Sua tarefa: o que escrever, em qual arquivo, no TODO(human).
+Orientação: o que considerar e quais são as opções.
+```
+
+Depois que ele escrever, comente o que ficou bom e o que poderia mudar, e siga. Registre em [`docs/horas.md`](docs/horas.md) o que o desenvolvedor escreveu, como nos blocos anteriores.
+
 ## Commits
 
 O e-mail do autor tem que ser o `noreply` do GitHub, `63001165+solracjunio@users.noreply.github.com`; com outro, o GitHub recusa o push. Se o git local estiver com outro e-mail, use `git -c user.email=… commit`.
