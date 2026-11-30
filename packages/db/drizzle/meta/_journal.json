@@ -141,6 +141,13 @@
       "when": 1796050599209,
       "tag": "0019_audit_partnership",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796056835519,
+      "tag": "0020_audit_partnership_not_null",
+      "breakpoints": true
     }
   ]
 }

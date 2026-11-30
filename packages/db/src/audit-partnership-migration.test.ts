@@ -1,7 +1,7 @@
-// Migration 0019 gives each audit row its partnership. The rows already
-// there are found through the entity each action is about. It is the
-// "expand" step of two: the column still takes null, so the code before
-// it goes on writing; a later migration makes it mandatory.
+// The partnership of each audit row, in two steps. Migration 0019 adds the
+// column, still taking null so the code before it goes on writing, and fills
+// the rows already there through the entity each action is about. Migration
+// 0020, deployed after it, makes the column mandatory.
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,8 +23,8 @@ afterAll(async () => {
   await Promise.all(folders.map((f) => rm(f, { recursive: true })));
 });
 
-/** Migrates to the schema just before 0019. */
-async function migrateBefore(db: Database): Promise<void> {
+/** Applies the migrations up to, but not including, the one numbered `next`. */
+async function migrateUpTo(db: Database, next: number): Promise<void> {
   const folder = await mkdtemp(join(tmpdir(), "partneroj-drizzle-"));
   folders.push(folder);
   await cp(migrationsFolder, folder, { recursive: true });
@@ -32,13 +32,17 @@ async function migrateBefore(db: Database): Promise<void> {
   const journal = JSON.parse(await readFile(path, "utf8")) as {
     entries: { idx: number }[];
   };
-  journal.entries = journal.entries.filter((entry) => entry.idx < 19);
+  journal.entries = journal.entries.filter((entry) => entry.idx < next);
   await writeFile(path, JSON.stringify(journal));
   await migrate(db, { migrationsFolder: folder });
 }
 
+/** Applies 0019, the expand step. */
+const expand = (db: Database) => migrateUpTo(db, 20);
+
+/** A database with the schema from before the column. */
 async function oldDatabase(): Promise<TestDatabase> {
-  const t = await startTestDatabase(migrateBefore);
+  const t = await startTestDatabase((db) => migrateUpTo(db, 19));
   started.push(t);
   return t;
 }
@@ -160,7 +164,7 @@ describe("migration 0019, the partnership of each audit row", options, () => {
     const first = await seedPartnership(t.db, "Primeira");
     const second = await seedPartnership(t.db, "Segunda");
 
-    await runMigrations(t.db);
+    await expand(t.db);
 
     const { rows } = await t.db.execute<{
       action: string;
@@ -188,7 +192,7 @@ describe("migration 0019, the partnership of each audit row", options, () => {
         values ('thing.unknown', ${partnership})`,
     );
 
-    await runMigrations(t.db);
+    await expand(t.db);
 
     const { rows } = await t.db.execute(
       sql`select action from audit_log where partnership_id is null`,
@@ -199,7 +203,7 @@ describe("migration 0019, the partnership of each audit row", options, () => {
   // A rollback, or the old API still up during a deploy.
   it("still takes a row from the code before it", async () => {
     const t = await oldDatabase();
-    await runMigrations(t.db);
+    await expand(t.db);
 
     const old = t.db.execute(
       sql`insert into audit_log (action, entity_id)
@@ -207,5 +211,40 @@ describe("migration 0019, the partnership of each audit row", options, () => {
     );
 
     expect(await pgErrorCode(old)).toBe("no error");
+  });
+});
+
+describe("migration 0020, the partnership required", options, () => {
+  it("keeps what 0019 filled and refuses a row without one", async () => {
+    const t = await oldDatabase();
+    const { partnership } = await seedPartnership(t.db, "Primeira");
+    await expand(t.db);
+
+    await runMigrations(t.db);
+
+    const { rows } = await t.db.execute(
+      sql`select distinct partnership_id from audit_log`,
+    );
+    expect(rows).toEqual([{ partnership_id: partnership }]);
+    // 23502 not_null_violation
+    const old = t.db.execute(
+      sql`insert into audit_log (action, entity_id)
+        values ('entry.record', uuidv7())`,
+    );
+    expect(await pgErrorCode(old)).toBe("23502");
+  });
+
+  it("stops the deploy while a row is still without one", async () => {
+    const t = await oldDatabase();
+    // A partnership is there, so a guess would be possible.
+    await seedPartnership(t.db, "Primeira");
+    await expand(t.db);
+    // As the code from before 0019 would write it, after a rollback.
+    await t.db.execute(
+      sql`insert into audit_log (action, entity_id)
+        values ('entry.record', uuidv7())`,
+    );
+
+    expect(await pgErrorCode(runMigrations(t.db))).toBe("23502");
   });
 });
