@@ -7,6 +7,8 @@
 // Responses are described in words: they are TypeScript types, which
 // leave nothing at run time to convert.
 import {
+  AUDIT_PAGE_SIZE,
+  auditQuery,
   feedQuery,
   idempotencyKey,
   idempotencyKeyHeader,
@@ -207,6 +209,22 @@ export function openApiDocument(): OpenApiDocument {
             "200": { description: "The file." },
             ...unauthorized,
             "404": { description: "Not a receipt of the partnership." },
+          },
+        },
+      },
+      "/audit": {
+        get: {
+          summary: "The partnership's audit log",
+          description: `For every member, readers included. Up to ${String(AUDIT_PAGE_SIZE)} records, newest first. ${noStore}`,
+          tags: ["Audit"],
+          parameters: query(auditQuery),
+          responses: {
+            "200": {
+              description:
+                "`items` and `next`, the `before` of the next page or null. Each item has an `id`, `action`, ISO `at`, `actor` (name or null), and `target` (kind and name or null). `before` and `after` contain only the details the action releases; `amountCents` is signed cents as text.",
+            },
+            "400": { description: "`before` is not a UUID." },
+            ...unauthorized,
           },
         },
       },

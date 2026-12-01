@@ -1,4 +1,12 @@
 // Zod schemas and types shared by the API and the web app.
+export {
+  AUDIT_PAGE_SIZE,
+  auditQuery,
+  type AuditChange,
+  type AuditItem,
+  type AuditQuery,
+  type AuditResponse,
+} from "./audit.js";
 export type { PartnerBalance, ProjectBalances } from "./balances.js";
 export {
   choiceChange,

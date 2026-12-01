@@ -105,6 +105,28 @@ describe("listAudit", () => {
     expect(rows.map((row) => row.actor)).toEqual([null, null, null]);
   });
 
+  it("keeps the event without naming an actor from another partnership", async () => {
+    const ours = await seed();
+    const theirs = await seed("Outra Obra");
+    const [event] = await app.db
+      .insert(auditLog)
+      .values({
+        partnershipId: ours.partnershipId,
+        actorId: theirs.joao,
+        action: "member.role_change",
+        entityId: ours.maria,
+        after: { role: "partner" },
+      })
+      .returning({ id: auditLog.id });
+
+    expect((await auditOf(ours)).rows[0]).toMatchObject({
+      id: event!.id,
+      actor: null,
+      target: { kind: "member", name: "Maria" },
+      after: { role: "partner" },
+    });
+  });
+
   it("shows only who, when and what of an action it does not know", async () => {
     const s = await seed();
     await insertRow(s, "thing.unknown", s.maria, { name: "secreto" });
