@@ -27,7 +27,7 @@ export interface AuditRow extends AuditDetails {
   id: string;
   action: string;
   createdAt: Date;
-  /** Null for a command run on the server. */
+  /** Null when no actor from this partnership is known. */
   actor: { id: string; name: string } | null;
   target: AuditTarget | null;
 }
@@ -171,7 +171,13 @@ export async function listAudit(
       after: auditLog.after,
     })
     .from(auditLog)
-    .leftJoin(members, eq(members.id, auditLog.actorId))
+    .leftJoin(
+      members,
+      and(
+        eq(members.id, auditLog.actorId),
+        eq(members.partnershipId, auditLog.partnershipId),
+      ),
+    )
     .where(
       and(
         eq(auditLog.partnershipId, input.partnershipId),
