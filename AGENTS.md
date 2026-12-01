@@ -12,16 +12,21 @@ Abra o agente na raiz do repositório, dentro do ambiente do devbox (`devbox she
 
 Os testes de `packages/db` e boa parte dos de `apps/api` e `apps/worker` sobem um Postgres pelo Testcontainers. O motor de containers é o Kiri, no lugar do Docker Desktop. Para rodá-los:
 
-- A conta do WSL precisa estar no grupo `kiri`, dono do socket `/run/kiri/docker.sock`.
-- O comando `docker` do Kiri acha o socket sozinho, mas o Testcontainers não. Ele precisa destas variáveis no `~/.bashrc`:
+- O socket do Kiri muda conforme a instalação: `/run/kiri.sock` ou `/run/kiri/docker.sock`. A conta do WSL precisa estar no grupo dono dele (`ls -l` no socket mostra qual é).
+- O Testcontainers não acha o socket sozinho. Ele precisa destas variáveis no `~/.bashrc`:
 
   ```sh
-  export DOCKER_HOST=unix:///run/kiri/docker.sock
-  # O socket dentro da VM do Kiri, onde o Ryuk do Testcontainers roda.
-  export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+  for socket in /run/kiri.sock /run/kiri/docker.sock; do
+    if [ -S "$socket" ]; then
+      export DOCKER_HOST="unix://$socket"
+      # O socket dentro da VM do Kiri, onde o Ryuk do Testcontainers roda.
+      export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+      break
+    fi
+  done
   ```
 
-- Para conferir, `docker info --format '{{.OperatingSystem}}'` deve responder `Kiri`.
+- Para conferir, `curl -s --unix-socket "${DOCKER_HOST#unix://}" http://localhost/info` deve trazer `"OperatingSystem":"Kiri"`. Não depende do comando `docker`.
 
 Sem isso, esses testes falham com `Could not find a working container runtime strategy`.
 
