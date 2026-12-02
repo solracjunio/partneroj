@@ -297,12 +297,38 @@ button.choice:focus-visible {
   color: var(--problem);
 }
 
+.badge-unattributed {
+  border: 2px solid currentColor;
+}
+
 .feed a {
   display: inline-block;
   min-height: 48px;
   line-height: 48px;
   font-weight: 600;
   color: var(--primary);
+}
+
+.audit-record {
+  overflow-wrap: anywhere;
+}
+
+.audit-values {
+  margin-top: 8px;
+}
+
+.audit-values p {
+  font-weight: 600;
+}
+
+.audit-values dl,
+.audit-values dd {
+  margin: 0;
+}
+
+.audit-values dt,
+.audit-values dd {
+  display: inline;
 }
 
 /* The "Lançamento" screen: the status, the facts and the links. */

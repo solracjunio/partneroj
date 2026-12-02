@@ -5,12 +5,21 @@ export type Route =
   | { page: "home" }
   | { page: "expense" }
   | { page: "feed" }
+  | { page: "audit" }
   | { page: "balances" }
   | { page: "entry"; id: string }
   | { page: "invite"; token: string }
   | { page: "members" }
   | { page: "member"; id: string }
   | { page: "not-found" };
+
+const staticRoutes = new Map<string, Route>([
+  ["/gasto", { page: "expense" }],
+  ["/atividades", { page: "feed" }],
+  ["/auditoria", { page: "audit" }],
+  ["/saldos", { page: "balances" }],
+  ["/membros", { page: "members" }],
+]);
 
 /** The link made by admin-cli and by the app: /convite/<token>. */
 const invitePath = /^\/convite\/([A-Za-z0-9_-]+)\/?$/;
@@ -25,18 +34,8 @@ const memberPath =
 
 export function matchRoute(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { page: "home" };
-  if (pathname === "/gasto" || pathname === "/gasto/") {
-    return { page: "expense" };
-  }
-  if (pathname === "/atividades" || pathname === "/atividades/") {
-    return { page: "feed" };
-  }
-  if (pathname === "/saldos" || pathname === "/saldos/") {
-    return { page: "balances" };
-  }
-  if (pathname === "/membros" || pathname === "/membros/") {
-    return { page: "members" };
-  }
+  const fixed = staticRoutes.get(pathname.replace(/\/$/, ""));
+  if (fixed) return fixed;
   const member = memberPath.exec(pathname);
   if (member) return { page: "member", id: member[1]!.toLowerCase() };
   const entry = entryPath.exec(pathname);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { AuditPage } from "./AuditPage";
 import { BalancesPage } from "./BalancesPage";
 import { EntryPage } from "./EntryPage";
 import { ExpenseForm } from "./ExpenseForm";
@@ -25,6 +26,7 @@ export function App() {
       {route.page === "home" && <HomePage />}
       {route.page === "expense" && <ExpenseForm />}
       {route.page === "feed" && <FeedPage />}
+      {route.page === "audit" && <AuditPage />}
       {route.page === "balances" && <BalancesPage />}
       {route.page === "entry" && <EntryPage key={route.id} id={route.id} />}
       {route.page === "invite" && <InvitePage token={route.token} />}
