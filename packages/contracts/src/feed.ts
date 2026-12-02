@@ -16,7 +16,9 @@ export type FeedAction =
   | "entry_recorded"
   | "entry_reversed"
   | "member_joined"
-  | "emergency_admin_created";
+  | "emergency_admin_created"
+  | "member_promoted"
+  | "member_demoted";
 
 /** The entry an activity is about, with its derived status (ADR 0006). */
 export interface FeedEntry {
@@ -43,7 +45,7 @@ export interface FeedItem {
   at: string;
   /** Null for an action taken by the server. */
   actor: { id: string; name: string } | null;
-  /** Present for an emergency admin creation. */
+  /** Present for an emergency admin creation or a change of role. */
   targetMember?: { id: string; name: string };
   /** Not read yet by whoever asks; one's own activities are never unread. */
   unread: boolean;

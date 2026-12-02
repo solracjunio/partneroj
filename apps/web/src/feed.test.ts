@@ -119,6 +119,26 @@ describe("describeItem", () => {
       badges: ["Novo"],
     });
   });
+
+  it.each([
+    ["member_promoted", "João mudou o papel de Eva para Administrador."],
+    ["member_demoted", "João mudou o papel de Eva para Sócio."],
+  ] as const)(
+    "describes %s using the recorded direction",
+    (action, headline) => {
+      expect(
+        describeItem(
+          item({
+            action,
+            targetMember: { id: "eva", name: "Eva" },
+            entry: null,
+            unread: true,
+          }),
+          "eva",
+        ),
+      ).toEqual({ headline, details: [], badges: ["Novo"] });
+    },
+  );
 });
 
 describe("formatWhen", () => {

@@ -11,9 +11,15 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { roleChangeBody, type RoleChangeBody } from "@partneroj/contracts";
-import { changeRole, type Database, type SessionMember } from "@partneroj/db";
+import {
+  changeRole,
+  type Database,
+  type PgBoss,
+  type SessionMember,
+} from "@partneroj/db";
 
 import { DATABASE } from "../database/database.module.js";
+import { JOB_QUEUE } from "../jobs/jobs.module.js";
 import { isUuid } from "../validation/uuid.js";
 import { ZodBody } from "../validation/zod-body.pipe.js";
 import { CurrentMember, SessionGuard } from "./session.guard.js";
@@ -21,7 +27,10 @@ import { CurrentMember, SessionGuard } from "./session.guard.js";
 @Controller()
 @UseGuards(SessionGuard)
 export class RolesController {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(JOB_QUEUE) private readonly boss: PgBoss,
+  ) {}
 
   /**
    * Partner ↔ admin (plan section 2): admins only, an admin alone, their
@@ -41,7 +50,7 @@ export class RolesController {
     // included.
     if (actor.role !== "admin") throw new ForbiddenException();
     const result = isUuid(memberId)
-      ? await changeRole(this.db, {
+      ? await changeRole(this.db, this.boss, {
           actorId: actor.memberId,
           partnershipId: actor.partnershipId,
           memberId,

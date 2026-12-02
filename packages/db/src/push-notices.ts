@@ -1,6 +1,6 @@
 // What the worker reads to send a push (plan section 4): what an entry
 // says and whom to tell, then where each phone receives.
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import type { Database } from "./client.js";
 import {
   categories,
@@ -94,6 +94,28 @@ export async function emergencyNotice(db: Database, activityId: string) {
   return {
     createdAt: row.createdAt,
     subscriptionIds: await subscribedPhones(db, row.partnershipId),
+  };
+}
+
+/** Tell the partnership about a role change, except the member who made it. */
+export async function roleChangeNotice(db: Database, activityId: string) {
+  const [row] = await db
+    .select({
+      partnershipId: activities.partnershipId,
+      actorId: activities.actorId,
+      createdAt: activities.createdAt,
+    })
+    .from(activities)
+    .where(
+      and(
+        eq(activities.id, activityId),
+        inArray(activities.action, ["member_promoted", "member_demoted"]),
+      ),
+    );
+  if (row === undefined || row.actorId === null) return null;
+  return {
+    createdAt: row.createdAt,
+    subscriptionIds: await subscribedPhones(db, row.partnershipId, row.actorId),
   };
 }
 

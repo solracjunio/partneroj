@@ -13,6 +13,15 @@ export function emergencyMessage(activityId: string): PushMessage {
   };
 }
 
+export function roleChangeMessage(activityId: string): PushMessage {
+  return {
+    title: "Um papel na sociedade mudou.",
+    body: "Toque para ver em Atividades.",
+    tag: activityId,
+    url: "/atividades",
+  };
+}
+
 /** "R$ 1.200,00", also for a reversal, whose amount is negative. */
 function reais(cents: bigint): string {
   const positive = cents < 0n ? -cents : cents;

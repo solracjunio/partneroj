@@ -12,9 +12,11 @@
 // admin demoted meanwhile drops out, but one promoted meanwhile is not
 // there. Counting from it would refuse a change that leaves 2 admins.
 import { and, asc, eq } from "drizzle-orm";
+import type { PgBoss } from "pg-boss";
 import type { Database } from "./client.js";
+import { queueRoleChangeNotification } from "./jobs.js";
 import { MIN_ADMINS } from "./partnerships.js";
-import { auditLog, members } from "./schema.js";
+import { activities, auditLog, members } from "./schema.js";
 
 export type RoleChange =
   | "changed"
@@ -28,12 +30,14 @@ export type RoleChange =
   | "too-few-admins";
 
 /**
- * Makes a partner an admin, or an admin a partner, with one audit row.
+ * Makes a partner an admin, or an admin a partner, with audit, activity
+ * and notification in the same transaction.
  * An admin may step down too, while MIN_ADMINS remain. Returns null when
  * the member is not in the actor's partnership.
  */
 export async function changeRole(
   db: Database,
+  boss: PgBoss,
   input: {
     actorId: string;
     partnershipId: string;
@@ -81,6 +85,16 @@ export async function changeRole(
       before: { role: member.role },
       after: { role: input.role },
     });
+    const [activity] = await tx
+      .insert(activities)
+      .values({
+        partnershipId: input.partnershipId,
+        actorId: input.actorId,
+        action: input.role === "admin" ? "member_promoted" : "member_demoted",
+        targetMemberId: member.id,
+      })
+      .returning({ id: activities.id });
+    await queueRoleChangeNotification(boss, tx, activity!.id);
     return "changed";
   });
 }

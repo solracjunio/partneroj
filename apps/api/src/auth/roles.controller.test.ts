@@ -37,9 +37,11 @@ beforeAll(async () => {
     .useValue({ canActivate: () => true })
     .overrideProvider(DATABASE)
     .useValue(conn.db)
-    // These routes queue no jobs.
     .overrideProvider(JOB_QUEUE)
-    .useValue({ stop: () => Promise.resolve() })
+    .useValue({
+      send: () => Promise.resolve("queued"),
+      stop: () => Promise.resolve(),
+    })
     .overrideProvider(RECEIPT_STORAGE)
     .useValue({})
     .compile();

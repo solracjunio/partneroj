@@ -448,7 +448,7 @@ grep -q '^VAPID_PUBLIC_KEY=' infra/production/.env || \
 
 ## Avisos: conferir se estão saindo
 
-O caminho de um aviso passa por duas filas do pg-boss. O `entry-notification` é gravado na mesma transação do lançamento, e o `emergency-notification`, na mesma transação da criação do administrador. O worker transforma cada aviso num `push-delivery` **por celular**, e cada entrega é enviada e repetida sozinha. O worker escreve uma linha por job, só com ids e resultado, nunca nomes ou valores:
+O caminho de um aviso passa por duas filas do pg-boss. O `entry-notification` é gravado na mesma transação do lançamento; o `emergency-notification`, na da criação do administrador; e o `role-change-notification`, na da promoção ou do rebaixamento. Mudanças de papel aparecem em **Atividades** para toda a sociedade. O push chega aos aparelhos inscritos com sessão ativa na mesma sociedade, menos os de quem fez a alteração. Ele abre Atividades e não traz nomes. O worker transforma cada aviso num `push-delivery` **por celular**, e cada entrega é enviada e repetida sozinha. O worker escreve uma linha por job, só com ids e resultado, nunca nomes ou valores:
 
 ```sh
 ssh partneroj 'cd ~/partneroj && docker compose -f infra/production/compose.yml logs --since 1h worker'
@@ -458,6 +458,7 @@ ssh partneroj 'cd ~/partneroj && docker compose -f infra/production/compose.yml 
 |---|---|
 | `entry-notification …: N to send` | N celulares a avisar (0: ninguém mais tem os avisos ligados, ou o lançamento tem mais de 24 h) |
 | `emergency-notification …: N to send` | N celulares da sociedade a avisar (0: nenhum aparelho elegível ou atividade com mais de 24 h) |
+| `role-change-notification …: N to send` | N celulares da sociedade, exceto os do autor (0: nenhum aparelho elegível ou atividade com mais de 24 h) |
 | `push-delivery …: sent (201)` | o serviço de push (Google, Mozilla…) aceitou; dali até o celular é com ele. Se o aviso demorar a chegar com `sent` rápido, veja a bateria do navegador no celular ("Sem restrições") |
 | `gone (410)` | o serviço não conhece mais a inscrição (404 ou 410); ela foi apagada, e o sócio precisa tocar em "Ativar avisos" de novo |
 | `refused (403)` | outro erro 4xx, que se repetiria; não é tentado de novo. **403**: a inscrição foi feita com outra chave VAPID (desligar e ativar os avisos de novo naquele celular deve resolver: "Desligar" apaga a inscrição antiga no servidor e no navegador, e "Ativar" cria outra com a chave atual); **413**: aviso grande demais; **400**: pedido inválido |

@@ -10,6 +10,7 @@ import {
   type PgBoss,
   type PushDelivery,
   queues,
+  type RoleChangeNotification,
 } from "@partneroj/db";
 
 import {
@@ -18,7 +19,7 @@ import {
   type PushSender,
   RetryablePushError,
 } from "./deliver.js";
-import { fanOut, fanOutEmergency } from "./fan-out.js";
+import { fanOut, fanOutEmergency, fanOutRoleChange } from "./fan-out.js";
 
 /**
  * How often each queue is checked, in seconds. A push goes through two
@@ -109,6 +110,16 @@ export async function startWorker(deps: WorkerDeps): Promise<void> {
       }
     },
   );
+
+  const roleQueue = queues.roleChangeNotification;
+  await boss.work<RoleChangeNotification>(roleQueue, options, async (jobs) => {
+    for (const job of jobs) {
+      const count = await logged(log, roleQueue, job, () =>
+        fanOutRoleChange(db, boss, job.data.activityId, new Date()),
+      );
+      log(`${roleQueue} ${job.id}: ${count} to send`);
+    }
+  });
 
   // A throw (a push service's 429 or 5xx, the network) fails the try and
   // pg-boss runs the job again later, with the queue's backoff.

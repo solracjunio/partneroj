@@ -1,9 +1,11 @@
 import {
   CHALLENGE_CLEANUP_CRON,
+  changeRole,
   createChallenge,
   createEmergencyInvite,
   hashToken,
   listFeed,
+  members,
   queues,
   type PgBoss,
   startJobQueue,
@@ -40,6 +42,53 @@ afterAll(async () => {
 });
 
 describe("the worker", () => {
+  it("announces a role change to the other live phones in the same partnership", async () => {
+    const s = await seed(w);
+    const other = await seed(w);
+    const [eva] = await w.t.db
+      .insert(members)
+      .values({ partnershipId: s.partnershipId, name: "Eva", role: "partner" })
+      .returning({ id: members.id });
+    const promoted = await subscribedPhone(w, eva!.id);
+    const reader = await subscribedPhone(w, s.leo);
+    const revoked = await subscribedPhone(w, s.maria);
+    await subscribedPhone(w, s.joao);
+    await subscribedPhone(w, other.leo);
+    await w.t.db.$client.query(
+      "UPDATE sessions SET revoked_at = now() WHERE id = $1",
+      [revoked.sessionId],
+    );
+
+    await expect(
+      changeRole(w.app.db, w.boss, {
+        partnershipId: s.partnershipId,
+        actorId: s.joao,
+        memberId: eva!.id,
+        role: "admin",
+      }),
+    ).resolves.toBe("changed");
+    const { rows } = await listFeed(w.app.db, {
+      partnershipId: s.partnershipId,
+      memberId: s.leo,
+      limit: 5,
+    });
+    const activity = rows.find((row) => row.action === "member_promoted")!;
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2), {
+      timeout: 5_000,
+    });
+    expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
+      [promoted.endpoint, reader.endpoint].sort(),
+    );
+    for (const [, payload] of send.mock.calls) {
+      expect(JSON.parse(payload)).toEqual({
+        title: "Um papel na sociedade mudou.",
+        body: "Toque para ver em Atividades.",
+        tag: activity.id,
+        url: "/atividades",
+      });
+    }
+  }, 10_000);
+
   it("announces emergency admin creation only to live phones of that partnership", async () => {
     const s = await seed(w);
     const other = await seed(w);

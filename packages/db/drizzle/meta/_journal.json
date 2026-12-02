@@ -148,6 +148,13 @@
       "when": 1796056835519,
       "tag": "0020_audit_partnership_not_null",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796243978970,
+      "tag": "0021_role_change_activity",
+      "breakpoints": true
     }
   ]
 }

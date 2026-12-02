@@ -13,6 +13,7 @@ export const queues = {
    */
   entryNotification: "entry-notification",
   emergencyNotification: "emergency-notification",
+  roleChangeNotification: "role-change-notification",
   /**
    * One push to one phone. Apart from the entry's job, so a failure is
    * retried for that phone alone, and the others are not told twice.
@@ -59,6 +60,7 @@ export const queueOptions: Record<
 > = {
   [queues.entryNotification]: fanOutOptions,
   [queues.emergencyNotification]: fanOutOptions,
+  [queues.roleChangeNotification]: fanOutOptions,
   [queues.pushDelivery]: {
     retryLimit: 10,
     retryDelay: 2,
@@ -81,6 +83,10 @@ export interface EntryNotification {
 }
 
 export interface EmergencyNotification {
+  activityId: string;
+}
+
+export interface RoleChangeNotification {
   activityId: string;
 }
 
@@ -216,4 +222,16 @@ export async function queueEmergencyNotification(
     db: fromDrizzle(tx, sql),
   });
   if (id === null) throw new Error("emergency notification was not queued");
+}
+
+export async function queueRoleChangeNotification(
+  boss: PgBoss,
+  tx: Transaction,
+  activityId: string,
+): Promise<void> {
+  const data: RoleChangeNotification = { activityId };
+  const id = await boss.send(queues.roleChangeNotification, data, {
+    db: fromDrizzle(tx, sql),
+  });
+  if (id === null) throw new Error("role change notification was not queued");
 }

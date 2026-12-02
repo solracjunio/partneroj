@@ -160,7 +160,7 @@ async function doEverything(p: Awaited<ReturnType<typeof partnership>>) {
     partnershipId,
     memberId: maria!,
   });
-  await changeRole(app.db, {
+  await changeRole(app.db, boss, {
     actorId: joao!,
     partnershipId,
     memberId: ana!,
