@@ -2,6 +2,7 @@
 // the Vite proxy in development). The session cookie is HttpOnly: this
 // code never sees it, the browser sends it on its own.
 import type {
+  AuditResponse,
   CurrentProject,
   EntryDetails,
   Feed,
@@ -207,6 +208,16 @@ export const api = {
         : `/activities?before=${encodeURIComponent(before)}`,
       {},
       json<Feed>,
+    ),
+
+  /** "Auditoria": the first page, or the one after `before`. */
+  audit: (before?: string) =>
+    call(
+      before === undefined
+        ? "/audit"
+        : `/audit?before=${encodeURIComponent(before)}`,
+      {},
+      json<AuditResponse>,
     ),
 
   /** How many activities are new: the number on the home button. */

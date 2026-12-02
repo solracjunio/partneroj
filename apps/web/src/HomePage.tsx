@@ -77,6 +77,11 @@ export function HomePage() {
         {balances !== null && (
           <BalanceSummary balances={balances} memberId={me.value.memberId} />
         )}
+        <p>
+          <a className="entry-link" href="/auditoria">
+            Auditoria ▸
+          </a>
+        </p>
         {/* Plan section 5, "Administração": only admins manage access. */}
         {me.value.role === "admin" && (
           <p>

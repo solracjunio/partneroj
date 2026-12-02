@@ -95,6 +95,16 @@ it("gives a reader the feed but not 'Fiz um gasto'", async () => {
   expect(screen.getByRole("button", { name: "Atividades" })).toBeTruthy();
 });
 
+it.each<Me["role"]>(["admin", "partner", "reader"])(
+  "gives an authenticated %s the way to the audit",
+  async (role) => {
+    homeServer({ status: 200, body: me(role) });
+    render(<HomePage />);
+    const link = await screen.findByRole("link", { name: /Auditoria/ });
+    expect(link.getAttribute("href")).toBe("/auditoria");
+  },
+);
+
 it("counts the new activities on the feed's button, which opens it", async () => {
   homeServer(
     { status: 200, body: me("admin") },
