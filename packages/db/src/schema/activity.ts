@@ -18,6 +18,8 @@ export const activityAction = pgEnum("activity_action", [
   "entry_reversed",
   "member_joined",
   "emergency_admin_created",
+  "member_promoted",
+  "member_demoted",
 ]);
 
 /**
@@ -50,8 +52,11 @@ export const activities = pgTable(
       "activities_member_reference",
       // Compare as text so the new enum value can be added and checked in
       // the same migration transaction.
-      sql`case when ${t.action}::text = 'emergency_admin_created'
-        then ${t.actorId} is null and ${t.targetMemberId} is not null
+      sql`case
+        when ${t.action}::text = 'emergency_admin_created'
+          then ${t.actorId} is null and ${t.targetMemberId} is not null
+        when ${t.action}::text in ('member_promoted', 'member_demoted')
+          then ${t.actorId} is not null and ${t.targetMemberId} is not null
         else ${t.actorId} is not null and ${t.targetMemberId} is null end`,
     ),
   ],

@@ -75,6 +75,7 @@ export {
   type EmergencyNotification,
   type EntryNotification,
   type PushDelivery,
+  type RoleChangeNotification,
   type Transaction,
 } from "./jobs.js";
 export {
@@ -149,6 +150,7 @@ export {
   emergencyNotice,
   entryNotice,
   forgetSubscription,
+  roleChangeNotice,
   type DeliveryTarget,
   type EntryNotice,
 } from "./push-notices.js";

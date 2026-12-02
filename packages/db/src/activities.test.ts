@@ -91,6 +91,20 @@ describe("activities", () => {
     });
     expect(await pgErrorCode(withTarget)).toBe("23514");
   });
+
+  it.each(["member_promoted", "member_demoted"] as const)(
+    "refuses %s without both an actor and a target",
+    async (action) => {
+      const { partnershipId, memberId } = await seed();
+      const base = { partnershipId, action };
+      const insert = (refs: { actorId?: string; targetMemberId?: string }) =>
+        t.db.insert(activities).values({ ...base, ...refs });
+      expect(await pgErrorCode(insert({ actorId: memberId }))).toBe("23514");
+      expect(await pgErrorCode(insert({ targetMemberId: memberId }))).toBe(
+        "23514",
+      );
+    },
+  );
 });
 
 describe("activity reads", () => {

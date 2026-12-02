@@ -11,9 +11,14 @@ import {
   type PgBoss,
   type PushDelivery,
   queues,
+  roleChangeNotice,
 } from "@partneroj/db";
 
-import { emergencyMessage, entryMessage } from "./message.js";
+import {
+  emergencyMessage,
+  entryMessage,
+  roleChangeMessage,
+} from "./message.js";
 
 /**
  * How long a notice is worth sending (the plan's TTL). Past it, the news
@@ -63,6 +68,19 @@ export async function fanOutEmergency(
   if (notice === null) return 0;
   return queueDeliveries(boss, activityId, notice, now, () =>
     emergencyMessage(activityId),
+  );
+}
+
+export async function fanOutRoleChange(
+  db: Database,
+  boss: PgBoss,
+  activityId: string,
+  now: Date,
+): Promise<number> {
+  const notice = await roleChangeNotice(db, activityId);
+  if (notice === null) return 0;
+  return queueDeliveries(boss, activityId, notice, now, () =>
+    roleChangeMessage(activityId),
   );
 }
 

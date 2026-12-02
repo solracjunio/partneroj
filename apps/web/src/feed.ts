@@ -35,6 +35,14 @@ export function describeItem(item: FeedItem, meId: string): FeedText {
   }
 
   const who = item.actor!.id === meId ? "Você" : item.actor!.name;
+  if (item.action === "member_promoted" || item.action === "member_demoted") {
+    const role = item.action === "member_promoted" ? "Administrador" : "Sócio";
+    return {
+      headline: `${who} mudou o papel de ${item.targetMember!.name} para ${role}.`,
+      details: [],
+      badges,
+    };
+  }
   const entry = item.entry;
 
   if (entry === null) {
