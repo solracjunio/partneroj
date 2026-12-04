@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/web/public/pwa-192x192.png" alt="Partneroj app icon" width="96" />
+  <img src="docs/partneroj-readme-icon.png" alt="Partneroj app icon" width="96" />
 </p>
 
 <h1 align="center">Partneroj</h1>
