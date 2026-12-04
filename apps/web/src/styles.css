@@ -7,7 +7,7 @@
   --text: #111;
   --muted: #444;
   --background: #fff;
-  --primary: #0b5cad;
+  --primary: #a33d00;
   --primary-text: #fff;
   --notice: #fff4cc;
   --notice-border: #8a6d00;
@@ -24,8 +24,8 @@
     --text: #f2f2f2;
     --muted: #c8c8c8;
     --background: #121212;
-    --primary: #5aa9ff;
-    --primary-text: #001a33;
+    --primary: #ffb366;
+    --primary-text: #121212;
     --notice: #3a3000;
     --notice-border: #e0c040;
     --problem: #ff8a8a;
@@ -36,6 +36,10 @@ body {
   margin: 0;
   color: var(--text);
   background: var(--background);
+}
+
+a {
+  color: var(--primary);
 }
 
 main {
@@ -306,7 +310,6 @@ button.choice:focus-visible {
   min-height: 48px;
   line-height: 48px;
   font-weight: 600;
-  color: var(--primary);
 }
 
 .audit-record {
@@ -361,7 +364,6 @@ a.entry-link,
   min-height: 48px;
   line-height: 48px;
   font-weight: 600;
-  color: var(--primary);
 }
 
 .field textarea {
