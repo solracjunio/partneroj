@@ -1,4 +1,8 @@
-# Partneroj
+<p align="center">
+  <img src="docs/partneroj-readme-icon.png" alt="Partneroj app icon" width="96" />
+</p>
+
+<h1 align="center">Partneroj</h1>
 
 > 🚧 Work in progress, started in November 2026.
 
