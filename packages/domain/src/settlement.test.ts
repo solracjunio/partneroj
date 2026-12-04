@@ -176,6 +176,12 @@ describe("greedyTransfers", () => {
     ).toThrow(new RangeError("Account X can't receive money"));
   });
 
+  it("accepts a zero-balance account without a transfer", () => {
+    expect(greedyTransfers([{ party: { account: "X" }, balance: 0n }])).toEqual(
+      [],
+    );
+  });
+
   it("always settles everyone to zero", () => {
     fc.assert(
       fc.property(zeroSum, (participants) => {

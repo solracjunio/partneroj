@@ -58,6 +58,8 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 30/11/2026 | 3 | 3,21 h* | Etapa 7 — Auditoria, começo: mapeamento e desenho (sociedade gravada em cada registro, só os campos liberados por ação na leitura, aviso de troca de papel num PR no fim); `audit_log.partnership_id` em duas etapas: a migration `0019` cria a coluna aceitando nulo e preenche os registros antigos pela entidade, com o trigger de só inserção desligado apenas no preenchimento, inclusive a ação antiga `session.revoke`, que a revisão pegou fora da cobertura (PR #141); a `0020` torna a coluna obrigatória, começada no OpenCode e concluída no Claude Code, com a migration regerada pelo drizzle-kit (PR #142); mutação à mão nos dois; dois deploys, com nenhum registro sem sociedade depois da `0019` e a coluna `not null` conferida depois da `0020` | Sim |
 | 30/11/2026 | Manutenção | 0,54 h* | Fechamento do PR #142 (horas no PR #143, status no ai-memory e limpeza das branches); avaliação de cofre para os segredos da infra, sem mudar o repositório; retomada pelo ai-memory | Sim |
 | 30/11/2026 | 3 | 1,39 h* | Etapa 7 — Auditoria, `listAudit` no `db`: desenho aprovado (cada ação libera só os campos listados, o motivo do estorno e a regra de votação entre eles, e o alvo aparece pelo nome de hoje); testes antes do código, um deles relendo todas as gravações reais sem sair hash, passkey, aparelho nem outros ids; mutação à mão e revisão por um agente à parte (PR #144) | Sim |
+| 04/12/2026 | Manutenção | 2,0 h | Criação da arte do ícone do Partneroj (120 min, tempo informado pelo autor) | Sim, só na orientação de tamanho |
+| 04/12/2026 | Manutenção | 1,0 h* | Prévia e integração do ícone no app (PR #151); ícone no README e arredondamento (PRs #152 e #153); verificação pré-deploy interrompida por falha de autenticação SSH, sem publicar | Sim |
 
 ## Total por bloco
 
@@ -71,4 +73,4 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 3. Autenticação e auditoria | 22 h | 15,16 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
-| Manutenção (fora do plano) | — | 5,76 h |
+| Manutenção (fora do plano) | — | 8,76 h |
