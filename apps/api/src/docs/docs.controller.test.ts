@@ -1,12 +1,6 @@
 import "reflect-metadata";
 
-import type { INestApplication, Type } from "@nestjs/common";
-import { RequestMethod } from "@nestjs/common";
-import {
-  METHOD_METADATA,
-  MODULE_METADATA,
-  PATH_METADATA,
-} from "@nestjs/common/constants.js";
+import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { choiceChange, newExpense } from "@partneroj/contracts";
 import request from "supertest";
@@ -17,6 +11,7 @@ import { AppModule } from "../app.module.js";
 import { DATABASE } from "../database/database.module.js";
 import { JOB_QUEUE } from "../jobs/jobs.module.js";
 import { RECEIPT_STORAGE } from "../receipts/storage.js";
+import { servedRoutes } from "../testing/served-routes.js";
 import { openApiDocument, SCALAR_INTEGRITY, SCALAR_URL } from "./openapi.js";
 
 // The HTTP server type supertest accepts (its "supertest/types" subpath is not exported).
@@ -43,44 +38,6 @@ afterAll(async () => {
 
 const http = () => request(app.getHttpServer());
 
-/**
- * Every route the API serves, as "GET /entries/{entryId}", read from what
- * the decorators record on each controller of each module of AppModule.
- */
-function servedRoutes(): string[] {
-  const modules: Type[] = [
-    AppModule,
-    ...((Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule) ??
-      []) as Type[]),
-  ];
-  const routes: string[] = [];
-  for (const module of modules) {
-    const controllers = (Reflect.getMetadata(
-      MODULE_METADATA.CONTROLLERS,
-      module,
-    ) ?? []) as Type[];
-    for (const controller of controllers) {
-      const prefix = Reflect.getMetadata(PATH_METADATA, controller) as string;
-      const proto = controller.prototype as Record<string, unknown>;
-      for (const name of Object.getOwnPropertyNames(proto)) {
-        const handler = proto[name];
-        if (typeof handler !== "function") continue;
-        const method = Reflect.getMetadata(METHOD_METADATA, handler) as
-          RequestMethod | undefined;
-        const path = Reflect.getMetadata(PATH_METADATA, handler) as
-          string | undefined;
-        if (method === undefined || path === undefined) continue;
-        const full = `/${[prefix, path].join("/")}`
-          .replace(/\/+/g, "/")
-          .replace(/(.)\/$/, "$1")
-          .replace(/:(\w+)/g, "{$1}");
-        routes.push(`${RequestMethod[method]} ${full}`);
-      }
-    }
-  }
-  return routes.sort();
-}
-
 function documentedRoutes(): string[] {
   const routes: string[] = [];
   for (const [path, item] of Object.entries(openApiDocument().paths)) {
@@ -95,8 +52,8 @@ describe("the API documentation", () => {
   // A route added without its documentation, or documentation left for a
   // route that is gone, fails here.
   it("documents every route the API serves, and only those", () => {
-    expect(servedRoutes().length).toBeGreaterThan(20);
-    expect(documentedRoutes()).toEqual(servedRoutes());
+    expect(servedRoutes(AppModule).length).toBeGreaterThan(20);
+    expect(documentedRoutes()).toEqual(servedRoutes(AppModule));
   });
 
   it("takes each body from the contract the route validates with", () => {
@@ -124,7 +81,7 @@ describe("the API documentation", () => {
     expect(ids).toContain("postEntriesEntryIdReverse");
     expect(ids).toContain("getProjectsCurrentBalances");
     expect(ids).toContain("getOpenapiJson");
-    expect(new Set(ids).size).toBe(servedRoutes().length);
+    expect(new Set(ids).size).toBe(servedRoutes(AppModule).length);
   });
 
   it("states the repository's license", () => {
