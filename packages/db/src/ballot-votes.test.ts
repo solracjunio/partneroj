@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
+import type { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { castVote, loadBallot, VoteRefused } from "./ballot-votes.js";
 import { openEntryBallot } from "./entry-ballots.js";
+import { installJobQueue, startJobQueue } from "./jobs.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { createPartnership } from "./partnerships.js";
 import { createProject } from "./projects.js";
@@ -16,11 +18,15 @@ import {
 
 let t: TestDatabase;
 let app: AppConnection;
+let boss: PgBoss;
 beforeAll(async () => {
   t = await startTestDatabase();
+  await installJobQueue(t.connectionString);
   app = await connectAsApp(t);
+  boss = await startJobQueue(app.connectionString, { sendOnly: true });
 });
 afterAll(async () => {
+  await boss?.stop({ graceful: false });
   await app?.db.$client.end();
   await t?.stop();
 });
@@ -107,7 +113,7 @@ const vote = (
   s: Seed,
   who: { memberId: string; partnershipId: string },
   v: "yes" | "no",
-) => refusal(castVote(app.db, who, { ballotId: s.ballotId, vote: v }));
+) => refusal(castVote(app.db, boss, who, { ballotId: s.ballotId, vote: v }));
 
 const votesOf = (s: Seed) =>
   t.db.select().from(votes).where(eq(votes.ballotId, s.ballotId));
@@ -203,7 +209,7 @@ describe("castVote", () => {
     expect(await vote(s, other.caio, "yes")).toBe("ballot-not-found");
     expect(
       await refusal(
-        castVote(app.db, s.caio, {
+        castVote(app.db, boss, s.caio, {
           ballotId: "0190f0f0-0000-7000-8000-000000000000",
           vote: "yes",
         }),
@@ -254,7 +260,7 @@ describe("castVote", () => {
     );
     expect(
       await refusal(
-        castVote(app.db, s.caio, { ballotId: late!.id, vote: "yes" }),
+        castVote(app.db, boss, s.caio, { ballotId: late!.id, vote: "yes" }),
       ),
     ).toBe("ballot-closed");
   });

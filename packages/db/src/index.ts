@@ -42,6 +42,12 @@ export {
 } from "./expenses.js";
 export { findEntryDetails, type EntryDetailsRow } from "./entry-details.js";
 export {
+  BALLOT_OUTCOME_REASONS,
+  closeBallotIfDue,
+  type BallotOutcomeReason,
+  type CloseBallotResult,
+} from "./ballot-closing.js";
+export {
   castVote,
   loadBallot,
   VoteRefused,

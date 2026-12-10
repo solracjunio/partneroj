@@ -51,6 +51,7 @@ export async function findEntryDetails(
       authorId: entries.authorId,
       createdAt: entries.createdAt,
       reversalOf: entries.reversalOf,
+      createdByBallotId: entries.createdByBallotId,
       category: categories.name,
       fromMemberId: entries.fromMemberId,
     })
@@ -129,6 +130,7 @@ export async function findEntryDetails(
     canReverse:
       e.authorId === input.memberId &&
       e.reversalOf === null &&
+      e.createdByBallotId === null &&
       undone === undefined,
   };
 }
