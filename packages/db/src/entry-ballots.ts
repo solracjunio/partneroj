@@ -19,9 +19,11 @@ import type { Transaction } from "./jobs.js";
 import { loadLedger, toDomainEntry } from "./ledger.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
+import { auditJson } from "./record-entry.js";
 import { MAX_REASON_LENGTH } from "./reversals.js";
 import {
   accounts,
+  auditLog,
   ballotProposedEntries,
   ballots,
   ballotVoters,
@@ -329,6 +331,7 @@ async function record(
     .from(partnerships)
     .where(eq(partnerships.id, actor.partnershipId));
   const openedAt = new Date();
+  const reason = request.reason.trim();
   const [ballot] = await tx
     .insert(ballots)
     .values({
@@ -338,11 +341,11 @@ async function record(
       proposal: request.proposal.kind,
       rule: partnership!.rule,
       openedBy: actor.memberId,
-      reason: request.reason,
+      reason,
       openedAt,
       closesAt: closesAt(openedAt),
     })
-    .returning({ id: ballots.id, closesAt: ballots.closesAt });
+    .returning();
 
   const electorate = await tx
     .select({ memberId: members.id })
@@ -357,10 +360,25 @@ async function record(
     .insert(ballotVoters)
     .values(electorate.map((m) => ({ ballotId: ballot!.id, ...m })));
 
+  let proposedEntry: typeof ballotProposedEntries.$inferSelect | undefined;
   if (request.proposal.kind === "correct") {
-    await tx
+    const [inserted] = await tx
       .insert(ballotProposedEntries)
-      .values({ ...request.proposal.entry, ballotId: ballot!.id });
+      .values({ ...request.proposal.entry, ballotId: ballot!.id })
+      .returning();
+    proposedEntry = inserted;
   }
+
+  await tx.insert(auditLog).values({
+    partnershipId: actor.partnershipId,
+    actorId: actor.memberId,
+    action: "ballot.open",
+    entityId: ballot!.id,
+    after: auditJson({
+      ...ballot!,
+      ...(proposedEntry === undefined ? {} : { proposedEntry }),
+    }),
+  });
+
   return { ballotId: ballot!.id, closesAt: ballot!.closesAt };
 }

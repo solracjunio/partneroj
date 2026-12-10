@@ -8,16 +8,17 @@ import {
   isReversalErrorCode,
   type ReversalErrorCode,
 } from "@partneroj/domain";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { accountsActive } from "./accounts-categories.js";
+import { closeBallotIfDue, closeBallotIfDueIn } from "./ballot-closing.js";
 import type { Database } from "./client.js";
 import type { Transaction } from "./jobs.js";
 import { recordEntryIn, type Entry } from "./record-entry.js";
 import { loadLedger } from "./ledger.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
-import { entries, projects } from "./schema.js";
+import { ballots, entries, projects } from "./schema.js";
 
 /** Why a reversal was refused; the API turns each into a response. */
 export type ReversalRefusal =
@@ -51,9 +52,39 @@ export async function reverseEntry(
   actor: { memberId: string; partnershipId: string },
   request: { entryId: string; reason: string },
 ): Promise<Entry> {
+  if (request.reason.trim().length > MAX_REASON_LENGTH) {
+    throw new RangeError("reason too long");
+  }
+
+  // Close any already-due ballot in its own transaction first so that if the
+  // reversal is then refused (e.g. already-reversed by an approved ballot,
+  // or account-overdrawn/account-archived), the ballot's closing is not
+  // rolled back with the reversal. Scoped to this partnership and author so
+  // unauthorized callers never close someone else's ballot.
+  const [openBallot] = await db
+    .select({ id: ballots.id })
+    .from(ballots)
+    .innerJoin(entries, eq(entries.id, ballots.entryId))
+    .where(
+      and(
+        eq(ballots.entryId, request.entryId),
+        eq(ballots.partnershipId, actor.partnershipId),
+        eq(entries.authorId, actor.memberId),
+        isNull(ballots.outcome),
+      ),
+    );
+  if (openBallot !== undefined) {
+    await closeBallotIfDue(db, boss, openBallot.id);
+  }
+
   try {
     return await db.transaction((tx) => reverseIn(tx, boss, actor, request));
   } catch (error) {
+    // If the ballot crossed its deadline between the pre-close and a failed
+    // reversal transaction, make sure its closing still sticks.
+    if (openBallot !== undefined) {
+      await closeBallotIfDue(db, boss, openBallot.id);
+    }
     if (isUniqueViolation(error)) throw new ReversalRefused("already-reversed");
     // Only a reversal's own refusals are answers; any other code is a bug.
     if (error instanceof DomainError && isReversalErrorCode(error.code))
@@ -70,6 +101,7 @@ async function reverseIn(
 ): Promise<Entry> {
   // Two undos of different entries could each find the account covered.
   await lockPartnership(tx, actor.partnershipId);
+  const now = new Date();
   const [found] = await tx
     .select({ entry: entries })
     .from(entries)
@@ -86,9 +118,7 @@ async function reverseIn(
   if (original.authorId !== actor.memberId) {
     throw new ReversalRefused("not-author");
   }
-  if (request.reason.trim().length > MAX_REASON_LENGTH) {
-    throw new RangeError("reason too long");
-  }
+
   // A category may be archived: the reversal carries the original's to
   // cancel it in the reports, and a category holds no money.
   if (
@@ -110,7 +140,7 @@ async function reverseIn(
     reason: request.reason,
   });
 
-  return recordEntryIn(tx, boss, {
+  const recorded = await recordEntryIn(tx, boss, {
     projectId: original.projectId,
     type: original.type,
     amount: reversal.amount,
@@ -128,5 +158,17 @@ async function reverseIn(
     source: "app",
     reversalOf: original.id,
     reversalReason: reversal.reason!,
+    // Explicit app clock so reversedAt matches `now` in closeBallotIfDueIn.
+    createdAt: now,
   });
+
+  const [openBallot] = await tx
+    .select({ id: ballots.id })
+    .from(ballots)
+    .where(and(eq(ballots.entryId, original.id), isNull(ballots.outcome)));
+  if (openBallot !== undefined) {
+    await closeBallotIfDueIn(tx, boss, openBallot.id, now);
+  }
+
+  return recorded;
 }

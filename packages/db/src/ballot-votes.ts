@@ -4,13 +4,16 @@
 // whose result can't change any more, whose deadline passed or whose
 // entry the author reversed is closed, even before block 4's job records
 // it.
-import { tallyBallot, type Ballot } from "@partneroj/domain";
+import { tallyBallot } from "@partneroj/domain";
 import { and, eq } from "drizzle-orm";
+import type { PgBoss } from "pg-boss";
+import { closeBallotIfDueIn, loadBallot } from "./ballot-closing.js";
 import type { Database } from "./client.js";
-import type { Transaction } from "./jobs.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isForeignKeyViolation, isUniqueViolation } from "./pg-errors.js";
-import { ballots, ballotVoters, entries, votes } from "./schema.js";
+import { auditLog, ballots, votes } from "./schema.js";
+
+export { loadBallot };
 
 /** Why a vote was refused; the API turns each into a response. */
 export type VoteRefusal =
@@ -24,65 +27,6 @@ export class VoteRefused extends Error {
 }
 
 /**
- * The ballot as the domain counts it (tallyBallot): its rule, frozen
- * electorate, deadline, votes, and when the entry's author reversed it,
- * if they did. Undefined for a ballot that doesn't exist.
- */
-export async function loadBallot(
-  db: Database | Transaction,
-  ballotId: string,
-): Promise<Ballot | undefined> {
-  const [row] = await db
-    .select({
-      rule: ballots.rule,
-      closesAt: ballots.closesAt,
-      entryId: ballots.entryId,
-    })
-    .from(ballots)
-    .where(eq(ballots.id, ballotId));
-  if (row === undefined) return undefined;
-
-  const electorate = await db
-    .select({ memberId: ballotVoters.memberId })
-    .from(ballotVoters)
-    .where(eq(ballotVoters.ballotId, ballotId));
-  const cast = await db
-    .select({
-      voter: votes.memberId,
-      approve: votes.approve,
-      at: votes.castAt,
-    })
-    .from(votes)
-    // In no order: the tally sorts them by time.
-    .where(eq(votes.ballotId, ballotId));
-
-  return {
-    rule: row.rule,
-    electorate: electorate.map((v) => v.memberId),
-    closesAt: row.closesAt,
-    votes: cast.map((v) => ({
-      voter: v.voter,
-      vote: v.approve ? "yes" : "no",
-      at: v.at,
-    })),
-    reversedAt:
-      row.entryId === null ? undefined : await reversedAt(db, row.entryId),
-  };
-}
-
-/** When the entry was reversed: an entry has at most one reversal. */
-async function reversedAt(
-  db: Database | Transaction,
-  entryId: string,
-): Promise<Date | undefined> {
-  const [reversal] = await db
-    .select({ at: entries.createdAt })
-    .from(entries)
-    .where(eq(entries.reversalOf, entryId));
-  return reversal?.at;
-}
-
-/**
  * Records the actor's vote on a ballot of their partnership while it is
  * open. The database keeps the rest: the foreign key to ballot_voters
  * refuses anyone outside the frozen electorate, and the primary key a
@@ -90,6 +34,7 @@ async function reversedAt(
  */
 export async function castVote(
   db: Database,
+  boss: PgBoss,
   actor: { memberId: string; partnershipId: string },
   request: { ballotId: string; vote: "yes" | "no" },
 ): Promise<void> {
@@ -116,15 +61,25 @@ export async function castVote(
       if (tallyBallot(ballot, now, () => true).state === "closed") {
         throw new VoteRefused("ballot-closed");
       }
+      const approve = request.vote === "yes";
       await tx.insert(votes).values({
         ballotId: request.ballotId,
         memberId: actor.memberId,
-        approve: request.vote === "yes",
+        approve,
         // The moment the tally judged it in time, not the database's
         // clock: on a clock a little ahead, a vote judged in time could be
         // stored after the deadline, and the tally would drop it.
         castAt: now,
       });
+      await tx.insert(auditLog).values({
+        partnershipId: actor.partnershipId,
+        actorId: actor.memberId,
+        action: "ballot.vote",
+        entityId: request.ballotId,
+        after: { approve },
+      });
+      // If this vote decided the ballot, close and apply in the same transaction.
+      await closeBallotIfDueIn(tx, boss, request.ballotId, now);
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw new VoteRefused("already-voted");

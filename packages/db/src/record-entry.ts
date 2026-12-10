@@ -55,12 +55,17 @@ export async function recordEntryIn(
 
   await tx.insert(auditLog).values({
     partnershipId: project!.partnershipId,
-    actorId: row!.authorId,
+    // Ballot-applied entries are collective decisions, not manual actions by the original author.
+    actorId: row!.source === "ballot" ? null : row!.authorId,
     action: row!.reversalOf ? "entry.reverse" : "entry.record",
     entityId: row!.id,
     after: auditJson(row!),
   });
 
-  await queueEntryNotification(boss, tx, row!.id);
+  // Ballot outcomes get their own notification (block 4, worker); an entry
+  // push here would attribute the reversal/correction to the original author.
+  if (row!.source !== "ballot") {
+    await queueEntryNotification(boss, tx, row!.id);
+  }
   return row!;
 }

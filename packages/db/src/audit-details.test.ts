@@ -193,6 +193,50 @@ const cases = [
     released: {},
     target: "credential",
   },
+  {
+    action: "ballot.open",
+    after: {
+      id: ID,
+      partnershipId: ID,
+      kind: "entry",
+      entryId: ID,
+      proposal: "correct",
+      rule: "unanimity",
+      openedBy: ID,
+      reason: "Valor errado",
+      proposedEntry: { type: "expense", amount: "10000" },
+    },
+    released: {
+      after: {
+        proposal: "correct",
+        rule: "unanimity",
+        reason: "Valor errado",
+      },
+    },
+    target: null,
+  },
+  {
+    action: "ballot.vote",
+    after: { ballotId: ID, memberId: ID, approve: true },
+    released: { after: { approve: true } },
+    target: null,
+  },
+  {
+    action: "ballot.close",
+    before: { outcome: null, outcomeReason: null, closedAt: null },
+    after: {
+      outcome: "no-effect",
+      outcomeReason: "account-overdrawn",
+      closedAt: "2027-01-19T12:00:00.000Z",
+    },
+    released: {
+      after: {
+        outcome: "no-effect",
+        outcomeReason: "account-overdrawn",
+      },
+    },
+    target: null,
+  },
   // Not in the table: releases nothing, even with keys others release.
   {
     action: "thing.unknown",
@@ -232,6 +276,12 @@ describe("auditDetails", () => {
         entryBallotRule: "all",
       }),
     ).toStrictEqual({});
+    expect(
+      auditDetails("ballot.close", null, {
+        outcome: "no-effect",
+        outcomeReason: "free text that should not leak",
+      }),
+    ).toStrictEqual({ after: { outcome: "no-effect" } });
   });
 
   it("reads a row older than the newest entry columns", () => {

@@ -1,6 +1,15 @@
 // What each audit action releases to the app. A row keeps whole values
 // (ids, hashes, the device): only what is listed here leaves this package.
-import { ballotRule, memberRole } from "./schema.js";
+import {
+  BALLOT_OUTCOME_REASONS,
+  type BallotOutcomeReason,
+} from "./ballot-closing.js";
+import {
+  ballotOutcome,
+  ballotProposal,
+  ballotRule,
+  memberRole,
+} from "./schema.js";
 
 export interface AuditValues {
   amount?: bigint;
@@ -9,6 +18,12 @@ export interface AuditValues {
   role?: (typeof memberRole.enumValues)[number];
   reversalReason?: string;
   entryBallotRule?: (typeof ballotRule.enumValues)[number];
+  proposal?: (typeof ballotProposal.enumValues)[number];
+  rule?: (typeof ballotRule.enumValues)[number];
+  reason?: string;
+  approve?: boolean;
+  outcome?: (typeof ballotOutcome.enumValues)[number];
+  outcomeReason?: BallotOutcomeReason;
 }
 
 export interface AuditDetails {
@@ -29,6 +44,9 @@ type Readers = {
 const text = (stored: unknown) =>
   typeof stored === "string" ? stored : undefined;
 
+const bool = (stored: unknown) =>
+  typeof stored === "boolean" ? stored : undefined;
+
 /** Cents, stored as text since JSON has no bigint (ADR 0005). */
 const cents = (stored: unknown) =>
   typeof stored === "string" && /^-?\d+$/.test(stored)
@@ -47,6 +65,12 @@ const readers: Readers = {
   role: oneOf(memberRole.enumValues),
   reversalReason: text,
   entryBallotRule: oneOf(ballotRule.enumValues),
+  proposal: oneOf(ballotProposal.enumValues),
+  rule: oneOf(ballotRule.enumValues),
+  reason: text,
+  approve: bool,
+  outcome: oneOf(ballotOutcome.enumValues),
+  outcomeReason: oneOf(BALLOT_OUTCOME_REASONS),
 };
 
 interface Rule {
@@ -86,6 +110,9 @@ const rules = new Map<string, Rule>([
   ["invite.accept", { target: "invite" }],
   ["credential.register", { target: "credential" }],
   ["credential.login", { target: "credential" }],
+  ["ballot.open", { fields: ["proposal", "rule", "reason"] }],
+  ["ballot.vote", { fields: ["approve"] }],
+  ["ballot.close", { fields: ["outcome", "outcomeReason"] }],
 ]);
 
 /** The listed fields of one column, or nothing if it has none of them. */

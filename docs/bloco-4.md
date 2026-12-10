@@ -16,7 +16,7 @@ Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidad
 ## PRs, em ordem
 
 - [x] **1. `db`: trava da sociedade** nos caminhos que já existem (estorno, abrir votação, votar), com testes de corrida. (#160)
-- [ ] **2. `db`: encerrar e aplicar** (`closeBallotIfDue`), com a auditoria das votações. O estorno do autor encerra a votação como "prejudicada".
+- [x] **2. `db`: encerrar e aplicar** (`closeBallotIfDue`), com a auditoria das votações. O estorno do autor encerra a votação como "prejudicada".
 - [ ] **3. `api`: abrir, listar, detalhar e votar.** A leitura de uma votação vencida a encerra antes de responder. Cada rota ganha um caso em `apps/api/src/isolation.test.ts` e entra no OpenAPI.
 - [ ] **4. `worker`: job de encerramento, lembrete de 24 h e avisos** (abertura, lembrete só para quem não votou, resultado).
 - [ ] **5. `web`: "Discordo deste lançamento"** (arquivar ou corrigir, com motivo) e tela de votações com "Concordo" e "Não concordo".
