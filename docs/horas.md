@@ -66,6 +66,7 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 08/12/2026 | 3 | 1,03 h* | Etapa 8 — Isolamento: teste sobre todas as rotas, com um caso por rota e a resposta de um id de outra sociedade igual à de um id inexistente; mutação à mão e revisão por um agente à parte (PR #157) | Sim |
 | 09/12/2026 | 3 | 0,55 h* | Fechamento do bloco: teste da tela de Auditoria no navegador com a API ao vivo (link do leitor, paginação e sessão encerrada), deploy rodado pelo autor e conferido de fora, hotspots, resumo de estudo e quiz do bloco | Sim |
 | 10/12/2026 | 4 | 1,09 h* | Começo do bloco: desenho do bloco 4, com a ordem dos PRs e as decisões de produto, em `docs/bloco-4.md` (PR #159); item 1, a trava da sociedade no estorno, na abertura de votação e no voto, com um teste de corrida para cada, mutação à mão e revisão por um agente à parte (PR #160) | Sim |
+| 10/12/2026 | 4 | 0,86 h* | Item 2 do bloco 4: `closeBallotIfDue` encerrando e aplicando resultados na mesma transação, integração com `castVote` e `reverseEntry` (pré-fechamento fora da transação para não perder fechamento em rollback, estorno do autor fechando aberta como prejudicada), auditoria `ballot.open`/`vote`/`close` com `oneOf` em `outcomeReason` e 15 testes de integração/corrida; revisão por Audit e Advisor (PR #162) e registro de horas (PR #161) | Sim |
 
 ## Total por bloco
 
@@ -77,7 +78,7 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 2A. Persistência dos sócios | 15 h | 3,5 h |
 | 2B. Persistência completa | 8 h | 7,0 h |
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
-| 4. Lançamentos, votação e notificações | 40 h | 1,09 h |
+| 4. Lançamentos, votação e notificações | 40 h | 1,95 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 9,13 h |
