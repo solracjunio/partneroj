@@ -15,7 +15,7 @@ Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidad
 
 ## PRs, em ordem
 
-- [ ] **1. `db`: trava da sociedade** nos caminhos que já existem (estorno, abrir votação, votar), com testes de corrida.
+- [x] **1. `db`: trava da sociedade** nos caminhos que já existem (estorno, abrir votação, votar), com testes de corrida. (#160)
 - [ ] **2. `db`: encerrar e aplicar** (`closeBallotIfDue`), com a auditoria das votações. O estorno do autor encerra a votação como "prejudicada".
 - [ ] **3. `api`: abrir, listar, detalhar e votar.** A leitura de uma votação vencida a encerra antes de responder. Cada rota ganha um caso em `apps/api/src/isolation.test.ts` e entra no OpenAPI.
 - [ ] **4. `worker`: job de encerramento, lembrete de 24 h e avisos** (abertura, lembrete só para quem não votou, resultado).
@@ -24,7 +24,7 @@ Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidad
 - [ ] **7. `db` + `api`: receita, aporte em bens, transferência e reembolso.**
 - [ ] **8. `api`: fechar período**, recusado se houver votação aberta sobre um lançamento dele ou uma correção proposta para ele. Votações já vencidas são encerradas antes.
 - [ ] **9. `db` + `api`: anúncio do acerto** (7 dias antes; depois dele não se abre votação, e o acerto é gerado quando as abertas terminarem) e conferência de `relatorios/saldos`.
-- [ ] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`).
+- [ ] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`). Como a votação pode tornar leitor quem votava, `changeRole` e a aplicação do resultado passam a pegar a trava da sociedade, depois as dos administradores.
 
 ## Decisões técnicas
 

@@ -15,6 +15,7 @@ import type { Database } from "./client.js";
 import type { Transaction } from "./jobs.js";
 import { recordEntryIn, type Entry } from "./record-entry.js";
 import { loadLedger } from "./ledger.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
 import { entries, projects } from "./schema.js";
 
@@ -40,9 +41,9 @@ export const MAX_REASON_LENGTH = 200;
  * The domain refuses a missing reason, a second reversal, a reversal of a
  * reversal, the entry a ballot corrected and an account left below zero;
  * this file refuses one that would move money through an archived account
- * (restore it first). Two requests at the same moment can both pass that
- * check; the unique index on reversal_of lets only one insert, and the
- * other is refused as already reversed.
+ * (restore it first). The partnership's lock runs two requests one after
+ * the other; the unique index on reversal_of stays as the database's own
+ * guarantee of one reversal per entry.
  */
 export async function reverseEntry(
   db: Database,
@@ -67,6 +68,8 @@ async function reverseIn(
   actor: { memberId: string; partnershipId: string },
   request: { entryId: string; reason: string },
 ): Promise<Entry> {
+  // Two undos of different entries could each find the account covered.
+  await lockPartnership(tx, actor.partnershipId);
   const [found] = await tx
     .select({ entry: entries })
     .from(entries)
