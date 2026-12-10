@@ -1,0 +1,74 @@
+# Bloco 4: lançamentos, votação e acerto
+
+Desenho aprovado em 10/12/2026. É a lista de trabalho do bloco: **quem fechar um PR marca a caixa e anota o número no mesmo PR.** Se o desenho mudar, mude aqui e registre em [Mudanças no desenho](#mudanças-no-desenho).
+
+Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidade.md). Estimativa do plano: 40 h. Modo normal ([ADR 0003](adr/0003-uso-de-ia-no-desenvolvimento.md)).
+
+## Ponto de partida
+
+| Já existia | Faltava |
+|---|---|
+| Abrir votação sobre lançamento e votar, no `db` (`entry-ballots.ts`, `ballot-votes.ts`) | Encerrar e aplicar o resultado |
+| Apuração (`tallyBallot`) e os 4 resultados, no `domain` | Rotas, telas, job, lembrete e avisos |
+| Tabelas de votação e de períodos | Votação sobre membro |
+| Despesa do bolso e estorno | Outros tipos de lançamento, períodos e anúncio do acerto |
+
+## PRs, em ordem
+
+- [ ] **1. `db`: trava da sociedade** nos caminhos que já existem (estorno, abrir votação, votar), com testes de corrida.
+- [ ] **2. `db`: encerrar e aplicar** (`closeBallotIfDue`), com a auditoria das votações. O estorno do autor encerra a votação como "prejudicada".
+- [ ] **3. `api`: abrir, listar, detalhar e votar.** A leitura de uma votação vencida a encerra antes de responder. Cada rota ganha um caso em `apps/api/src/isolation.test.ts` e entra no OpenAPI.
+- [ ] **4. `worker`: job de encerramento, lembrete de 24 h e avisos** (abertura, lembrete só para quem não votou, resultado).
+- [ ] **5. `web`: "Discordo deste lançamento"** (arquivar ou corrigir, com motivo) e tela de votações com "Concordo" e "Não concordo".
+- [ ] **6. `db` + `api`: aporte e retirada.**
+- [ ] **7. `db` + `api`: receita, aporte em bens, transferência e reembolso.**
+- [ ] **8. `api`: fechar período**, recusado se houver votação aberta sobre um lançamento dele ou uma correção proposta para ele. Votações já vencidas são encerradas antes.
+- [ ] **9. `db` + `api`: anúncio do acerto** (7 dias antes; depois dele não se abre votação, e o acerto é gerado quando as abertas terminarem) e conferência de `relatorios/saldos`.
+- [ ] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`).
+
+## Decisões técnicas
+
+### Uma trava por sociedade
+
+Toda transação que mexe em dinheiro, votação ou período começa travando a linha da sociedade (`FOR NO KEY UPDATE`) e **depois lê os dados num comando novo**.
+
+- **Por quê:** nada serializa o saldo de uma conta. Duas retiradas ao mesmo tempo podem passar pela conferência e deixá-la negativa.
+- A trava só ordena; quem recusa é a conferência feita depois dela.
+- Ordem fixa quando houver mais de uma: sociedade, depois linhas de administradores (como em `member-roles.ts`).
+
+### Um só lugar encerra a votação
+
+`closeBallotIfDue` trava, relê, apura e, se aprovada, grava na mesma transação o estorno, o lançamento corrigido (`source = 'ballot'`), o feed, a auditoria e o aviso. É idempotente. Quem chama: o voto, o estorno do autor, o job do prazo e a leitura.
+
+Conta arquivada ou saldo insuficiente na hora de aplicar: "sem efeito", com o motivo.
+
+### Job agendado na abertura
+
+- Encerramento e lembrete entram na fila na mesma transação que abre a votação.
+- Job que dispara antes da hora (relógio do banco e da aplicação) se reagenda.
+- Ao subir, o worker procura votações vencidas.
+
+## Decisões de produto
+
+- **10/12:** o bloco 4 faz só as telas de votação (PR 5). As telas dos novos tipos de lançamento ficam no bloco 5.
+- **10/12:** remover um sócio é a pessoa virar **Leitor**: perde o voto, e os pesos nos projetos e o histórico não mudam.
+- Votação sobre membro é por maioria absoluta (ADR 0004). Alvo leitor: a proposta é virar sócio. Alvo sócio ou administrador: virar leitor. Sem coluna nova de proposta.
+- Votação sobre membro que deixaria menos de 2 administradores: "sem efeito".
+- Votação sobre membro precisa de um índice único novo: uma aberta por pessoa.
+
+## Pronto quando
+
+- [ ] `relatorios/saldos` bate com a regra de ouro.
+- [ ] Uma votação aprovada gera o estorno e o lançamento corrigido.
+- [ ] Uma votação vencida com o worker parado é encerrada na leitura.
+
+Casos de teste obrigatórios: votação empatada, com abstenções, autoestorno durante a votação, aprovação que deixaria a conta negativa, contestar o lançamento corrigido, mudança de papel depois da abertura e apuração repetida.
+
+## Fora deste bloco
+
+- Limpeza de inscrições de push: a remoção quando o serviço responde 404 ou 410 já existe.
+- Fechamento de período na interface (bloco 7).
+
+## Mudanças no desenho
+
+Nenhuma até agora.

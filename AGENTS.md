@@ -4,6 +4,10 @@ Vale para qualquer agente de código (Claude Code, Codex e outros). O `CLAUDE.md
 
 Visão geral do projeto no [`README.md`](README.md); decisões em [`docs/adr/`](docs/adr/). Docs em português, código, commits e PRs em inglês ([ADR 0001](docs/adr/0001-idioma-do-projeto.md)).
 
+## Bloco em andamento
+
+Bloco 4: o desenho, a ordem dos PRs e o que já foi feito estão em [`docs/bloco-4.md`](docs/bloco-4.md). Leia antes de começar e marque a caixa no PR que fechar um item.
+
 ## Ambiente
 
 Abra o agente na raiz do repositório, dentro do ambiente do devbox (`devbox shell`). As versões de Node, pnpm e das ferramentas abaixo vêm fixas no [`devbox.json`](devbox.json); fora dele elas não estão no PATH.
