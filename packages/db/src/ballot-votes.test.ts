@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { castVote, loadBallot, VoteRefused } from "./ballot-votes.js";
 import { openEntryBallot } from "./entry-ballots.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { createPartnership } from "./partnerships.js";
 import { createProject } from "./projects.js";
 import { ballots, ballotVoters, entries, members, votes } from "./schema.js";
@@ -291,5 +292,23 @@ describe("castVote", () => {
     });
     expect(await pending).toBe("already-voted");
     expect((await votesOf(s)).map((r) => r.approve)).toEqual([true]);
+  });
+});
+
+describe("castVote and the partnership's lock", () => {
+  it("waits for the ballot being closed, and then refuses", async () => {
+    const s = await seed();
+    let pending: Promise<string> | undefined;
+    await t.db.transaction(async (tx) => {
+      await lockPartnership(tx, s.partnershipId);
+      await tx
+        .update(ballots)
+        .set({ outcome: "rejected", closedAt: new Date() })
+        .where(eq(ballots.id, s.ballotId));
+      pending = vote(s, s.caio, "yes");
+      await waitForALockWait(t);
+    });
+    expect(await pending).toBe("ballot-closed");
+    expect(await votesOf(s)).toEqual([]);
   });
 });

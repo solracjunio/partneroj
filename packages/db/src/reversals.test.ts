@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { archiveChoice, createChoice } from "./accounts-categories.js";
 import { recordExpense } from "./expenses.js";
 import { installJobQueue, queues, startJobQueue } from "./jobs.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { createPartnership } from "./partnerships.js";
 import { addCategories, createProject } from "./projects.js";
 import { ReversalRefused, reverseEntry } from "./reversals.js";
@@ -275,5 +276,59 @@ describe("reverseEntry and archived accounts", () => {
     });
     expect(await pending).toBe("account-archived");
     expect(await reversalsOf(s.transfer.id)).toHaveLength(0);
+  });
+});
+
+describe("reverseEntry and the partnership's lock", () => {
+  /** João puts R$ 100 in the cash box twice and takes R$ 100 out. */
+  async function seedBox() {
+    const s = await seed();
+    const box = await createChoice(app.db, s.joao, "account", "Caixa");
+    const base = {
+      projectId: s.expense.projectId,
+      occurredOn: "2027-01-13",
+      accrualOn: "2027-01-13",
+      authorId: s.joao.memberId,
+      source: "app" as const,
+      amount: 10000n,
+    };
+    const contribution = {
+      ...base,
+      type: "contribution" as const,
+      fromMemberId: s.joao.memberId,
+      toAccountId: box.id,
+    };
+    const [first, second] = await t.db
+      .insert(entries)
+      .values([contribution, contribution])
+      .returning();
+    await t.db.insert(entries).values({
+      ...base,
+      type: "withdrawal",
+      fromAccountId: box.id,
+      toMemberId: s.joao.memberId,
+    });
+    return { ...s, first: first!, second: second! };
+  }
+
+  // Either undo leaves the box at zero; both would leave it below.
+  it("waits for another undo in flight, and then refuses to overdraw", async () => {
+    const s = await seedBox();
+    let pending: Promise<string> | undefined;
+    await t.db.transaction(async (tx) => {
+      await lockPartnership(tx, s.partnershipId);
+      await tx.insert(entries).values({
+        ...s.first,
+        id: undefined,
+        createdAt: undefined,
+        amount: -s.first.amount,
+        reversalOf: s.first.id,
+        reversalReason: "lancei duas vezes",
+      });
+      pending = refusal(undo(s.joao, s.second.id));
+      await waitForALockWait(t);
+    });
+    expect(await pending).toBe("account-overdrawn");
+    expect(await reversalsOf(s.second.id)).toHaveLength(0);
   });
 });

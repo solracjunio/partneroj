@@ -6,6 +6,7 @@ import {
   openEntryBallot,
   type NewProposedEntry,
 } from "./entry-ballots.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { createPartnership } from "./partnerships.js";
 import { addCategories, createProject } from "./projects.js";
 import {
@@ -576,5 +577,23 @@ describe("openEntryBallot and the earlier ballots", () => {
     const { ballots: rows, voters } = await written(s);
     expect(rows.map((b) => b.reason)).toEqual(["Primeira"]);
     expect(voters).toEqual([]);
+  });
+});
+
+describe("openEntryBallot and the partnership's lock", () => {
+  it("waits for an announcement in flight, and then refuses", async () => {
+    const s = await seed();
+    let pending: Promise<string> | undefined;
+    await t.db.transaction(async (tx) => {
+      await lockPartnership(tx, s.partnershipId);
+      await tx
+        .update(projects)
+        .set({ settlementAnnouncedAt: new Date() })
+        .where(eq(projects.id, s.projectId));
+      pending = refusal(openEntryBallot(app.db, s.bruno, archive(s)));
+      await waitForALockWait(t);
+    });
+    expect(await pending).toBe("settlement-announced");
+    expect((await written(s)).ballots).toEqual([]);
   });
 });

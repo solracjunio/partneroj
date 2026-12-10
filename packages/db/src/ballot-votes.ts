@@ -8,6 +8,7 @@ import { tallyBallot, type Ballot } from "@partneroj/domain";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "./client.js";
 import type { Transaction } from "./jobs.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { isForeignKeyViolation, isUniqueViolation } from "./pg-errors.js";
 import { ballots, ballotVoters, entries, votes } from "./schema.js";
 
@@ -94,6 +95,8 @@ export async function castVote(
 ): Promise<void> {
   try {
     await db.transaction(async (tx) => {
+      // First, so a vote and the closing of its ballot never overlap.
+      await lockPartnership(tx, actor.partnershipId);
       const [found] = await tx
         .select({ outcome: ballots.outcome })
         .from(ballots)

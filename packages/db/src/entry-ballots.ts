@@ -17,6 +17,7 @@ import { accountsActive } from "./accounts-categories.js";
 import type { Database } from "./client.js";
 import type { Transaction } from "./jobs.js";
 import { loadLedger, toDomainEntry } from "./ledger.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
 import { MAX_REASON_LENGTH } from "./reversals.js";
 import {
@@ -74,9 +75,9 @@ interface Actor {
  * partnership's rule as it is now and voted by its admins and partners as
  * they are now: both are copied into the ballot and never change.
  *
- * Two requests at the same moment can both pass the domain's "one ballot
- * per entry"; the unique index ballots_entry_once lets only one insert,
- * and the other is refused as a ballot already open.
+ * The partnership's lock runs two requests one after the other; the unique
+ * index ballots_entry_once stays as the database's own guarantee of one
+ * ballot per entry.
  */
 export async function openEntryBallot(
   db: Database,
@@ -101,6 +102,7 @@ async function openIn(
   if (request.reason.trim().length > MAX_REASON_LENGTH) {
     throw new RangeError("reason too long");
   }
+  await lockPartnership(tx, actor.partnershipId);
   const { projectId, fromAccountId, toAccountId } = await findEntry(
     tx,
     actor,
