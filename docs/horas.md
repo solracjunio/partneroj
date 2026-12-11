@@ -69,6 +69,7 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 10/12/2026 | 4 | 0,86 h* | Item 2 do bloco 4: `closeBallotIfDue` encerrando e aplicando resultados na mesma transação, integração com `castVote` e `reverseEntry` (pré-fechamento fora da transação para não perder fechamento em rollback, estorno do autor fechando aberta como prejudicada), auditoria `ballot.open`/`vote`/`close` com `oneOf` em `outcomeReason` e 15 testes de integração/corrida; revisão por Audit e Advisor (PR #162) e registro de horas (PR #161) | Sim |
 | 10/12/2026 | 4 | 1,58 h* | Item 3 do bloco 4: contratos Zod de votação (`@partneroj/contracts`), consultas `listBallots`/`getBallot` no `db` com encerramento preguiçoso na leitura e normalização de descrição em branco, rotas `api` de abrir, listar, detalhar e votar em votações com documentação OpenAPI e testes de isolamento em `isolation.test.ts`; revisão por Audit e Advisor (PR #164) | Sim |
 | 11/12/2026 | 4 | 0,82 h* | Item 4 do bloco 4: agendamento transacional na abertura (`openEntryBallot`) de encerramento, lembrete de 24 h e push de abertura, enfileiramento do push de resultado no encerramento idempotente (`closeBallotIfDueIn`), varredura de vencidas no startup (`closeDueBallots`) antes de `boss.work`, reagendamento relativo por clock skew, mensagens e fan-out de push (lembrete só para quem não votou, ramo genérico para `kind !== "entry"`); revisão por Audit e Advisor (PR #166) | Sim |
+| 11/12/2026 | 4 | 1,40 h* | Item 5 do bloco 4: telas de votação no web (lista, detalhe, voto em dois passos com `canVote` do servidor, 409 que recarrega; PR #168) e "Discordo deste lançamento" na tela do lançamento, com `canContest`/`openBallotId` no `db`, na API e no contrato, encerramento da votação vencida na leitura, arquivar ou corrigir despesa; revisão por Audit e Advisor (PR #169). Tempo estimado, 2 PRs | Sim |
 
 ## Total por bloco
 
@@ -80,7 +81,7 @@ As linhas marcadas com * foram estimadas pelos logs das sessões com a IA quando
 | 2A. Persistência dos sócios | 15 h | 3,5 h |
 | 2B. Persistência completa | 8 h | 7,0 h |
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
-| 4. Lançamentos, votação e notificações | 40 h | 4,35 h |
+| 4. Lançamentos, votação e notificações | 40 h | 5,75 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 9,13 h |
