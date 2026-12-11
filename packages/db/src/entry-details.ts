@@ -2,6 +2,7 @@
 // partnership, with its receipts, who paid and its derived status.
 import { and, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client.js";
+import { contestState } from "./entry-ballots.js";
 import { categories, entries, members, projects, receipts } from "./schema.js";
 
 export interface EntryDetailsRow {
@@ -30,6 +31,13 @@ export interface EntryDetailsRow {
    * decides, and refuses an account left below zero.
    */
   canReverse: boolean;
+  /**
+   * Whether the reader could open a ballot on it now: the checks of
+   * openEntryBallot, so "Discordo" shows only when it would be accepted.
+   */
+  canContest: boolean;
+  /** The ballot still open on it, if any. */
+  openBallotId: string | null;
 }
 
 /**
@@ -105,6 +113,13 @@ export async function findEntryDetails(
     .innerJoin(members, eq(members.id, entries.authorId))
     .where(eq(entries.reversalOf, row.id));
 
+  // A reversal, or an entry already undone, can't be contested: the row
+  // says so, and the ledger is not worth loading to find it out.
+  const contest =
+    row.reversalOf !== null || undone !== undefined
+      ? { canContest: false, openBallotId: null }
+      : await contestState(db, input, row.id);
+
   const e = row;
   return {
     id: e.id,
@@ -132,5 +147,7 @@ export async function findEntryDetails(
       e.reversalOf === null &&
       e.createdByBallotId === null &&
       undone === undefined,
+    canContest: contest.canContest,
+    openBallotId: contest.openBallotId,
   };
 }

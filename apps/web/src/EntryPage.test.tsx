@@ -43,6 +43,8 @@ const confirmed = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   reversalOf: null,
   canReverse: true,
   canAddReceipt: true,
+  canContest: false,
+  openBallotId: null,
   ...overrides,
 });
 

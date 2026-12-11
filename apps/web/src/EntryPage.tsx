@@ -2,6 +2,7 @@ import type { EntryDetails } from "@partneroj/contracts";
 import { useEffect, useState } from "react";
 
 import { AddReceipt } from "./AddReceipt";
+import { ContestEntry } from "./ContestEntry";
 import { api, type Failure, type Me } from "./api";
 import {
   checkReason,
@@ -136,6 +137,8 @@ export function EntryPage({ id }: { id: string }) {
           </a>
         </p>
       )}
+
+      <ContestEntry entry={entry} onChanged={load} />
 
       <UndoEntry
         entryId={entry.id}

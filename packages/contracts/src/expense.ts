@@ -99,4 +99,8 @@ export interface EntryDetails {
   canReverse: boolean;
   /** Whether "Adicionar comprovante" is shown: decided by the server too. */
   canAddReceipt: boolean;
+  /** Whether "Discordo" is shown: the server checks what opening a ballot checks. */
+  canContest: boolean;
+  /** The ballot still open on this entry, if any. */
+  openBallotId: string | null;
 }

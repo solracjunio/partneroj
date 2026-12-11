@@ -138,6 +138,62 @@ async function openIn(
   return record(tx, boss, actor, request);
 }
 
+/**
+ * What the "Lançamento" screen shows about contesting: the open ballot, if
+ * any, and whether the actor could open one now. It runs the same checks as
+ * openEntryBallot, with an archive proposal and no lock, so the button
+ * shows only when the request would pass; opening still decides.
+ */
+export async function contestState(
+  db: Database,
+  actor: Actor,
+  entryId: string,
+): Promise<{ canContest: boolean; openBallotId: string | null }> {
+  const [open] = await db
+    .select({ id: ballots.id })
+    .from(ballots)
+    .where(
+      and(
+        eq(ballots.entryId, entryId),
+        eq(ballots.partnershipId, actor.partnershipId),
+        isNull(ballots.outcome),
+      ),
+    );
+  if (open !== undefined) return { canContest: false, openBallotId: open.id };
+  try {
+    await db.transaction(async (tx) => {
+      const { projectId, fromAccountId, toAccountId } = await findEntry(
+        tx,
+        actor,
+        entryId,
+      );
+      await assertVoter(tx, actor);
+      if (!(await accountsActive(tx, [fromAccountId, toAccountId]))) {
+        throw new EntryBallotRefused("account-archived");
+      }
+      const ledger = await loadLedger(tx, projectId);
+      assertCanOpenEntryBallot({
+        ledger: ledger.entries,
+        weights: ledger.weights,
+        ballots: await earlierBallots(tx, projectId),
+        request: {
+          entryId,
+          reason: "-",
+          proposal: toDomainProposal({ kind: "archive" }),
+        },
+        settlementAnnounced: await settlementAnnounced(tx, projectId),
+        periods: await projectPeriods(tx, projectId),
+      });
+    });
+    return { canContest: true, openBallotId: null };
+  } catch (error) {
+    if (error instanceof EntryBallotRefused || error instanceof DomainError) {
+      return { canContest: false, openBallotId: null };
+    }
+    throw error;
+  }
+}
+
 /** The entry's project and accounts, if it is the actor's partnership's. */
 async function findEntry(
   tx: Transaction,

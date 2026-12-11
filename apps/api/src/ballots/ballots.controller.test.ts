@@ -352,6 +352,44 @@ describe("ballots API", () => {
       .expect(409);
   });
 
+  it("closes an expired ballot when the entry is read, so no link or Discordo is offered", async () => {
+    const s = await seed("Vencida no Lançamento");
+    const entryId = await s.recordExpense("Item 1");
+    const past = new Date(Date.now() - 86_400_000);
+    const [row] = await t.db
+      .insert(ballots)
+      .values({
+        partnershipId: s.partnershipId,
+        kind: "entry",
+        entryId,
+        proposal: "archive",
+        rule: "majority",
+        openedBy: s.maria,
+        reason: "vencida",
+        openedAt: new Date(past.getTime() - 7 * 86_400_000),
+        closesAt: past,
+      })
+      .returning();
+    await t.db.insert(ballotVoters).values([
+      { ballotId: row!.id, memberId: s.joao },
+      { ballotId: row!.id, memberId: s.maria },
+    ]);
+
+    const entry = await http()
+      .get(`/entries/${entryId}`)
+      .set("Cookie", s.joaoCookie)
+      .expect(200);
+    expect(entry.body).toMatchObject({ openBallotId: null, canContest: false });
+    const ballot = await http()
+      .get(`/ballots/${row!.id}`)
+      .set("Cookie", s.joaoCookie)
+      .expect(200);
+    expect(ballot.body).toMatchObject({
+      status: "closed",
+      outcome: "rejected",
+    });
+  });
+
   it("closes an expired ballot on GET /ballots and GET /ballots/:ballotId with worker stopped", async () => {
     const s = await seed("Vencida na Leitura");
     const e1 = await s.recordExpense("Item 1");
