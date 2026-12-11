@@ -8,6 +8,8 @@ export type Route =
   | { page: "audit" }
   | { page: "balances" }
   | { page: "entry"; id: string }
+  | { page: "ballots" }
+  | { page: "ballot"; id: string }
   | { page: "invite"; token: string }
   | { page: "members" }
   | { page: "member"; id: string }
@@ -19,6 +21,7 @@ const staticRoutes = new Map<string, Route>([
   ["/auditoria", { page: "audit" }],
   ["/saldos", { page: "balances" }],
   ["/membros", { page: "members" }],
+  ["/votacoes", { page: "ballots" }],
 ]);
 
 /** The link made by admin-cli and by the app: /convite/<token>. */
@@ -32,12 +35,18 @@ const entryPath =
 const memberPath =
   /^\/membros\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
 
+/** One ballot: /votacoes/<id>, the link the push notices open. */
+const ballotPath =
+  /^\/votacoes\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+
 export function matchRoute(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { page: "home" };
   const fixed = staticRoutes.get(pathname.replace(/\/$/, ""));
   if (fixed) return fixed;
   const member = memberPath.exec(pathname);
   if (member) return { page: "member", id: member[1]!.toLowerCase() };
+  const ballot = ballotPath.exec(pathname);
+  if (ballot) return { page: "ballot", id: ballot[1]!.toLowerCase() };
   const entry = entryPath.exec(pathname);
   if (entry) return { page: "entry", id: entry[1]!.toLowerCase() };
   const invite = invitePath.exec(pathname);
@@ -58,6 +67,11 @@ export function memberLink(id: string): string {
 /** The address of an entry's screen, from the feed. */
 export function entryLink(id: string): string {
   return `/lancamento/${id}`;
+}
+
+/** The address of a ballot, as the push notices make it. */
+export function ballotLink(id: string): string {
+  return `/votacoes/${id}`;
 }
 
 /**

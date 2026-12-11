@@ -3,6 +3,9 @@
 // code never sees it, the browser sends it on its own.
 import type {
   AuditResponse,
+  BallotDetails,
+  BallotsResponse,
+  CastVoteBody,
   CurrentProject,
   EntryDetails,
   Feed,
@@ -252,6 +255,35 @@ export const api = {
         body: JSON.stringify(body),
       },
       json<RecordedReversal>,
+    ),
+
+  /** "Votações": a page of ballots, newest first; `before` is the cursor. */
+  ballots: (query: { status?: "open" | "closed"; before?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (query.status !== undefined) params.set("status", query.status);
+    if (query.before !== undefined) params.set("before", query.before);
+    const text = params.toString();
+    return call(
+      `/ballots${text === "" ? "" : `?${text}`}`,
+      {},
+      json<BallotsResponse>,
+    );
+  },
+
+  /** One ballot with its electorate; reading it closes it if it is due. */
+  ballot: (ballotId: string) =>
+    call(`/ballots/${encodeURIComponent(ballotId)}`, {}, json<BallotDetails>),
+
+  /** "Concordo" or "Não concordo": 204; 409 when closed or already voted. */
+  castVote: (ballotId: string, body: CastVoteBody) =>
+    call(
+      `/ballots/${encodeURIComponent(ballotId)}/votes`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      () => Promise.resolve(undefined),
     ),
 
   /** The key to subscribe with; 503 when the server sends no pushes. */
