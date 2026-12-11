@@ -152,4 +152,32 @@ describe("api", () => {
       body: JSON.stringify({ reason: "valor errado" }),
     });
   });
+
+  it("lists ballots with the filters in the query string", async () => {
+    const page = { items: [], next: null };
+    const fetch = answer(200, page);
+    expect(await api.ballots()).toEqual({ ok: true, value: page });
+    expect(fetch).toHaveBeenLastCalledWith("/api/ballots", {});
+    await api.ballots({ status: "closed", before: "b9" });
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/ballots?status=closed&before=b9",
+      {},
+    );
+  });
+
+  it("reads a ballot and casts a vote with a POST", async () => {
+    const fetch = answer(200, { id: "b1" });
+    await api.ballot("b1");
+    expect(fetch).toHaveBeenCalledWith("/api/ballots/b1", {});
+    const vote = answer(204);
+    expect(await api.castVote("b1", { vote: "yes" })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(vote).toHaveBeenCalledWith("/api/ballots/b1/votes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vote: "yes" }),
+    });
+  });
 });

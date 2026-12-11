@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { entryLink, inviteLink, matchRoute, memberLink } from "./routes";
+import {
+  ballotLink,
+  entryLink,
+  inviteLink,
+  matchRoute,
+  memberLink,
+} from "./routes";
 
 const token = "OkusGjZ1yakES04LodPZ3cPKyaMiDC0COzKAQKulFzA";
 
@@ -35,6 +41,15 @@ describe("matchRoute", () => {
       page: "entry",
       id,
     });
+  });
+
+  it("opens the ballots list and one ballot, as the push notice links it", () => {
+    const id = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a09";
+    expect(matchRoute("/votacoes")).toEqual({ page: "ballots" });
+    expect(matchRoute("/votacoes/")).toEqual({ page: "ballots" });
+    expect(matchRoute(`/votacoes/${id}`)).toEqual({ page: "ballot", id });
+    expect(matchRoute(ballotLink(id))).toEqual({ page: "ballot", id });
+    expect(matchRoute("/votacoes/not-an-id")).toEqual({ page: "not-found" });
   });
 
   it("opens the members and one member, and reads back its link", () => {
