@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { AuditModule } from "./audit/audit.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { BalancesModule } from "./balances/balances.module.js";
+import { BallotsModule } from "./ballots/ballots.module.js";
 import { ChoicesModule } from "./choices/choices.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { DocsModule } from "./docs/docs.module.js";
@@ -20,6 +21,7 @@ import { ReceiptsModule } from "./receipts/receipts.module.js";
     AuditModule,
     AuthModule,
     BalancesModule,
+    BallotsModule,
     ChoicesModule,
     DocsModule,
     EntriesModule,

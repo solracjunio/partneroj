@@ -2,7 +2,12 @@ import "reflect-metadata";
 
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { choiceChange, newExpense } from "@partneroj/contracts";
+import {
+  castVoteBody,
+  choiceChange,
+  newExpense,
+  openEntryBallotBody,
+} from "@partneroj/contracts";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -71,6 +76,12 @@ describe("the API documentation", () => {
       paths[path]![method]!.requestBody!.content["application/json"]!.schema;
     expect(bodyOf("/entries/expenses", "post")).toEqual(converted(newExpense));
     expect(bodyOf("/accounts/{id}", "patch")).toEqual(converted(choiceChange));
+    expect(bodyOf("/entries/{entryId}/ballots", "post")).toEqual(
+      converted(openEntryBallotBody),
+    );
+    expect(bodyOf("/ballots/{ballotId}/votes", "post")).toEqual(
+      converted(castVoteBody),
+    );
   });
 
   // The operation's stable name: the page's links, and a client's names.

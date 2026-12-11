@@ -63,6 +63,13 @@ interface Side {
   categoryId: string;
   accountId: string;
   entryId: string;
+  ballotId: string;
+  openBallotEntries: {
+    entry: string;
+    category: string;
+    account: string;
+    member: string;
+  };
   receiptId: string;
   activityId: string;
   auditId: string;
@@ -170,11 +177,43 @@ async function seed(mark: string): Promise<Side> {
   };
   const entryId = await record(`${mark} cimento`);
   const undone = await record(`${mark} areia`);
+  const ballotTarget = await record(`${mark} cal`);
+  const openBallotEntries = {
+    entry: await record(`${mark} tijolo`),
+    category: await record(`${mark} telha`),
+    account: await record(`${mark} piso`),
+    member: await record(`${mark} vidro`),
+  };
   await http()
     .post(`/entries/${undone}/reverse`)
     .set("Cookie", cookie)
     .send({ reason: `${mark} engano` })
     .expect(201);
+  const otherCookie = await signIn(otherId);
+  const openedBallot = await http()
+    .post(`/entries/${ballotTarget}/ballots`)
+    .set("Cookie", otherCookie)
+    .send({
+      reason: `${mark} corrigir valor`,
+      proposal: {
+        kind: "correct",
+        entry: {
+          type: "expense",
+          amountCents: "12000",
+          occurredOn: "2027-01-12",
+          from: { memberId: adminId },
+          categoryId: categoryId!,
+          description: `${mark} cal corrigido`,
+        },
+      },
+    })
+    .expect(201);
+  const ballotId = (openedBallot.body as { id: string }).id;
+  await http()
+    .post(`/ballots/${ballotId}/votes`)
+    .set("Cookie", otherCookie)
+    .send({ vote: "yes" })
+    .expect(204);
   const receipt = await http()
     .post(`/entries/${entryId}/receipts`)
     .set("Cookie", cookie)
@@ -207,6 +246,8 @@ async function seed(mark: string): Promise<Side> {
     ...ids,
     accountId: account.id,
     entryId,
+    ballotId,
+    openBallotEntries,
     receiptId: (receipt.body as { id: string }).id,
     activityId: activityId!,
     auditId: auditId!,
@@ -361,6 +402,105 @@ const withIds: Record<string, Attack> = {
     theirs: () => a.entryId,
     answer: 404,
     owner: 201,
+  },
+  "POST /entries/{entryId}/ballots": {
+    send: (as, id) =>
+      http()
+        .post(`/entries/${id}/ballots`)
+        .set("Cookie", as.cookie)
+        .send({ reason: "arquivar", proposal: { kind: "archive" } }),
+    theirs: () => a.openBallotEntries.entry,
+    answer: 404,
+    owner: 201,
+  },
+  "POST /entries/{entryId}/ballots (categoryId)": {
+    send: (as, id) =>
+      http()
+        .post(`/entries/${as.openBallotEntries.category}/ballots`)
+        .set("Cookie", as.cookie)
+        .send({
+          reason: "corrigir categoria",
+          proposal: {
+            kind: "correct",
+            entry: {
+              type: "expense",
+              amountCents: "10000",
+              occurredOn: "2027-01-12",
+              from: { memberId: as.adminId },
+              categoryId: id,
+            },
+          },
+        }),
+    theirs: () => a.categoryId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/{entryId}/ballots (accountId)": {
+    send: (as, id) =>
+      http()
+        .post(`/entries/${as.openBallotEntries.account}/ballots`)
+        .set("Cookie", as.cookie)
+        .send({
+          reason: "corrigir conta",
+          proposal: {
+            kind: "correct",
+            entry: {
+              type: "contribution",
+              amountCents: "10000",
+              occurredOn: "2027-01-12",
+              memberId: as.adminId,
+              accountId: id,
+            },
+          },
+        }),
+    theirs: () => a.accountId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/{entryId}/ballots (memberId)": {
+    send: (as, id) =>
+      http()
+        .post(`/entries/${as.openBallotEntries.member}/ballots`)
+        .set("Cookie", as.cookie)
+        .send({
+          reason: "corrigir pagador",
+          proposal: {
+            kind: "correct",
+            entry: {
+              type: "expense",
+              amountCents: "10000",
+              occurredOn: "2027-01-12",
+              from: { memberId: id },
+              categoryId: as.categoryId,
+            },
+          },
+        }),
+    theirs: () => a.adminId,
+    answer: 422,
+    owner: 201,
+  },
+  "GET /ballots": {
+    send: (as, id) =>
+      http().get(`/ballots?before=${id}`).set("Cookie", as.cookie),
+    theirs: () => a.ballotId,
+    answer: 200,
+    owner: 200,
+  },
+  "GET /ballots/{ballotId}": {
+    send: (as, id) => http().get(`/ballots/${id}`).set("Cookie", as.cookie),
+    theirs: () => a.ballotId,
+    answer: 404,
+    owner: 200,
+  },
+  "POST /ballots/{ballotId}/votes": {
+    send: (as, id) =>
+      http()
+        .post(`/ballots/${id}/votes`)
+        .set("Cookie", as.cookie)
+        .send({ vote: "yes" }),
+    theirs: () => a.ballotId,
+    answer: 404,
+    owner: 204,
   },
   "POST /entries/expenses (projectId)": {
     send: (as, id) =>
@@ -557,6 +697,7 @@ beforeAll(async () => {
       union select id::text from categories where partnership_id = ${a.partnershipId}
       union select id::text from activities where partnership_id = ${a.partnershipId}
       union select id::text from audit_log where partnership_id = ${a.partnershipId}
+      union select id::text from ballots where partnership_id = ${a.partnershipId}
       union select e.id::text from entries e
         join projects p on p.id = e.project_id
         where p.partnership_id = ${a.partnershipId}
@@ -623,16 +764,10 @@ describe("isolation between partnerships", () => {
       select tablename::text as value from pg_tables where schemaname = 'public'
     `);
     expect(Object.keys(before).sort()).toEqual(tables.sort());
-    // An empty table would match anything. No route opens a period or a
-    // ballot yet: the one that does must seed A's here.
+    // An empty table would match anything. No route opens a period yet:
+    // the one that does must seed A's here.
     const empty = Object.keys(before).filter((k) => before[k]!.length === 0);
-    expect(empty).toEqual([
-      "periods",
-      "ballots",
-      "ballot_proposed_entries",
-      "ballot_voters",
-      "votes",
-    ]);
+    expect(empty).toEqual(["periods"]);
     expect(after).toEqual(before);
   });
 

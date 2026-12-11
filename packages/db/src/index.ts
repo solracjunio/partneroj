@@ -48,6 +48,18 @@ export {
   type CloseBallotResult,
 } from "./ballot-closing.js";
 export {
+  closeDueBallotForEntry,
+  closeDueBallotsForPartnership,
+  findBallotDetails,
+  listBallots,
+  type BallotDetailsRow,
+  type BallotElectorRow,
+  type BallotEntrySummaryRow,
+  type BallotPage,
+  type BallotProposedEntryRow,
+  type BallotSummaryRow,
+} from "./ballot-read.js";
+export {
   castVote,
   loadBallot,
   VoteRefused,
