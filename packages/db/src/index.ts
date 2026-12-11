@@ -44,6 +44,7 @@ export { findEntryDetails, type EntryDetailsRow } from "./entry-details.js";
 export {
   BALLOT_OUTCOME_REASONS,
   closeBallotIfDue,
+  closeDueBallots,
   type BallotOutcomeReason,
   type CloseBallotResult,
 } from "./ballot-closing.js";
@@ -84,12 +85,16 @@ export {
 export type { PgBoss } from "pg-boss";
 export { createEmergencyInvite } from "./emergency-invites.js";
 export {
+  BALLOT_REMINDER_HOURS,
+  ballotRemindAt,
   CHALLENGE_CLEANUP_CRON,
   installJobQueue,
   queueEntryNotification,
   queueOptions,
   queues,
+  rescheduleBallotJob,
   startJobQueue,
+  type BallotJob,
   type EmergencyNotification,
   type EntryNotification,
   type PushDelivery,
@@ -164,11 +169,17 @@ export {
 } from "./member-access.js";
 export { hashToken, newToken } from "./tokens.js";
 export {
+  ballotClosedNotice,
+  ballotOpenedNotice,
+  ballotReminderNotice,
   deliveryTarget,
   emergencyNotice,
   entryNotice,
   forgetSubscription,
   roleChangeNotice,
+  type BallotClosedNotice,
+  type BallotOpenedNotice,
+  type BallotReminderNotice,
   type DeliveryTarget,
   type EntryNotice,
 } from "./push-notices.js";

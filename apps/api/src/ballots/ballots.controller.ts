@@ -250,6 +250,7 @@ export class BallotsController {
     try {
       const opened = await openEntryBallot(
         this.db,
+        this.boss,
         { memberId: member.memberId, partnershipId: member.partnershipId },
         { entryId, reason: body.reason, proposal: toProposal(body.proposal) },
       );

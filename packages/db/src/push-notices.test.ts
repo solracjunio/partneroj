@@ -1,12 +1,18 @@
 import { eq, sql } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { closeBallotIfDue } from "./ballot-closing.js";
+import { castVote } from "./ballot-votes.js";
+import { openEntryBallot } from "./entry-ballots.js";
 import { recordExpense } from "./expenses.js";
 import { acceptInvite, createInvite } from "./invites.js";
-import { installJobQueue, startJobQueue } from "./jobs.js";
+import { ballotRemindAt, installJobQueue, startJobQueue } from "./jobs.js";
 import { createPartnership } from "./partnerships.js";
 import { addCategories, createProject } from "./projects.js";
 import {
+  ballotClosedNotice,
+  ballotOpenedNotice,
+  ballotReminderNotice,
   deliveryTarget,
   emergencyNotice,
   entryNotice,
@@ -267,6 +273,134 @@ describe("emergencyNotice", () => {
       })
       .returning({ id: activities.id });
     expect(await emergencyNotice(app.db, joined!.id)).toBeNull();
+  });
+});
+
+describe("ballot notices", () => {
+  async function openBallotOnExpense(s: Seed) {
+    const expense = await spend(s, "tinta");
+    return openEntryBallot(
+      app.db,
+      boss,
+      { memberId: s.maria, partnershipId: s.partnershipId },
+      {
+        entryId: expense.id,
+        reason: "Valor duplicado",
+        proposal: { kind: "archive" },
+      },
+    );
+  }
+
+  it("ballotOpenedNotice tells every other live phone in the partnership, including readers", async () => {
+    const s = await seed();
+    const other = await seed("Outra Obra");
+    const joao = await subscribedPhone(s.joao);
+    await subscribedPhone(s.maria); // Opener: excluded.
+    const leo = await subscribedPhone(s.leo); // Reader: included.
+    await subscribedPhone(other.joao);
+
+    const opened = await openBallotOnExpense(s);
+    const notice = await ballotOpenedNotice(app.db, opened.ballotId);
+
+    expect(notice).toMatchObject({
+      ballotId: opened.ballotId,
+      kind: "entry",
+      proposal: "archive",
+      openedByName: "Maria",
+      reason: "Valor duplicado",
+      closesAt: opened.closesAt,
+      subscriptionIds: [joao.subscriptionId, leo.subscriptionId].sort(),
+    });
+  });
+
+  it("ballotReminderNotice returns early before remindAt, due only for non-voters, and null after close or deadline", async () => {
+    const s = await seed();
+    const other = await seed("Outra Obra");
+    const joao = await subscribedPhone(s.joao);
+    const maria = await subscribedPhone(s.maria);
+    await subscribedPhone(s.leo); // Reader: not in ballot_voters.
+    await subscribedPhone(other.joao);
+
+    const opened = await openBallotOnExpense(s);
+    const remindAt = ballotRemindAt(opened.closesAt);
+
+    // Before 24 h window -> early.
+    expect(
+      await ballotReminderNotice(
+        app.db,
+        opened.ballotId,
+        new Date(remindAt.getTime() - 1_000),
+      ),
+    ).toEqual({ status: "early", remindAt });
+
+    // Maria votes yes; only João (voter who hasn't voted) gets the reminder.
+    await castVote(
+      app.db,
+      boss,
+      { memberId: s.maria, partnershipId: s.partnershipId },
+      { ballotId: opened.ballotId, vote: "yes" },
+    );
+
+    const due = await ballotReminderNotice(app.db, opened.ballotId, remindAt);
+    expect(due).toEqual({
+      status: "due",
+      ballotId: opened.ballotId,
+      kind: "entry",
+      proposal: "archive",
+      openedByName: "Maria",
+      createdAt: remindAt,
+      closesAt: opened.closesAt,
+      subscriptionIds: [joao.subscriptionId],
+    });
+    expect(due?.status === "due" && due.subscriptionIds).not.toContain(
+      maria.subscriptionId,
+    );
+
+    // At or past closesAt -> null.
+    expect(
+      await ballotReminderNotice(app.db, opened.ballotId, opened.closesAt),
+    ).toBeNull();
+
+    // Once closed -> null even inside the reminder window.
+    await castVote(
+      app.db,
+      boss,
+      { memberId: s.joao, partnershipId: s.partnershipId },
+      { ballotId: opened.ballotId, vote: "yes" },
+    );
+    expect(
+      await ballotReminderNotice(app.db, opened.ballotId, remindAt),
+    ).toBeNull();
+  });
+
+  it("ballotClosedNotice returns null while open and tells the whole partnership once closed", async () => {
+    const s = await seed();
+    const other = await seed("Outra Obra");
+    const joao = await subscribedPhone(s.joao);
+    const maria = await subscribedPhone(s.maria);
+    const leo = await subscribedPhone(s.leo);
+    await subscribedPhone(other.joao);
+
+    const opened = await openBallotOnExpense(s);
+    expect(await ballotClosedNotice(app.db, opened.ballotId)).toBeNull();
+
+    await closeBallotIfDue(app.db, boss, opened.ballotId, {
+      now: new Date(opened.closesAt.getTime() + 1_000),
+    });
+
+    const notice = await ballotClosedNotice(app.db, opened.ballotId);
+    expect(notice).toMatchObject({
+      ballotId: opened.ballotId,
+      kind: "entry",
+      proposal: "archive",
+      outcome: "rejected",
+      outcomeReason: null,
+      subscriptionIds: [
+        joao.subscriptionId,
+        maria.subscriptionId,
+        leo.subscriptionId,
+      ].sort(),
+    });
   });
 });
 

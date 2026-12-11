@@ -2,7 +2,12 @@
 // (apps/web/src/feed.ts), so the phone and the "Atividades" screen say the
 // same thing about the same entry.
 import { formatCents, type PushMessage } from "@partneroj/contracts";
-import type { EntryNotice } from "@partneroj/db";
+import type {
+  BallotClosedNotice,
+  BallotOpenedNotice,
+  BallotReminderNotice,
+  EntryNotice,
+} from "@partneroj/db";
 
 export function emergencyMessage(activityId: string): PushMessage {
   return {
@@ -60,4 +65,74 @@ export function entryMessage(notice: EntryNotice): PushMessage {
     tag: notice.entryId,
     url: `/lancamento/${notice.entryId}`,
   };
+}
+
+export function ballotOpenedMessage(notice: BallotOpenedNotice): PushMessage {
+  if (notice.kind !== "entry" || notice.proposal === null) {
+    return {
+      title: "Uma votação na sociedade foi aberta.",
+      body: "Toque para ver em Votações.",
+      tag: notice.ballotId,
+      url: `/votacoes/${notice.ballotId}`,
+    };
+  }
+  const title =
+    notice.proposal === "archive"
+      ? `${notice.openedByName} propôs arquivar um lançamento.`
+      : `${notice.openedByName} propôs corrigir um lançamento.`;
+  return {
+    title,
+    body: `Motivo: "${notice.reason}"`,
+    tag: notice.ballotId,
+    url: `/votacoes/${notice.ballotId}`,
+  };
+}
+
+export function ballotReminderMessage(
+  notice: Extract<BallotReminderNotice, { status: "due" }>,
+): PushMessage {
+  const body =
+    notice.kind === "entry"
+      ? `Você ainda não votou na proposta de ${notice.openedByName}.`
+      : "Você ainda não votou. Toque para ver em Votações.";
+  return {
+    title: "Faltam 24 h para votar.",
+    body,
+    tag: notice.ballotId,
+    url: `/votacoes/${notice.ballotId}`,
+  };
+}
+
+export function ballotClosedMessage(notice: BallotClosedNotice): PushMessage {
+  const url = `/votacoes/${notice.ballotId}`;
+  switch (notice.outcome) {
+    case "approved":
+      return {
+        title: "Votação aprovada.",
+        body: "A proposta foi aplicada. Toque para ver o resultado.",
+        tag: notice.ballotId,
+        url,
+      };
+    case "rejected":
+      return {
+        title: "Votação rejeitada.",
+        body: "O lançamento continua como estava. Toque para ver o resultado.",
+        tag: notice.ballotId,
+        url,
+      };
+    case "moot":
+      return {
+        title: "Votação encerrada: o lançamento foi desfeito.",
+        body: "O autor desfez o lançamento antes do prazo. Toque para ver.",
+        tag: notice.ballotId,
+        url,
+      };
+    case "no-effect":
+      return {
+        title: "Votação aprovada, mas sem efeito.",
+        body: "A proposta não pôde ser aplicada. Toque para ver o motivo.",
+        tag: notice.ballotId,
+        url,
+      };
+  }
 }

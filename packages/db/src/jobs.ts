@@ -25,10 +25,27 @@ export const queues = {
    * a schedule, not by whoever made them.
    */
   challengeCleanup: "challenge-cleanup",
+  /**
+   * Scheduled in the ballot's opening transaction for its deadline:
+   * closes the ballot (idempotently) or reschedules if it fired early.
+   */
+  ballotClose: "ballot-close",
+  /**
+   * Scheduled in the ballot's opening transaction for 24 h before its
+   * deadline: reminds only frozen voters who have not voted yet.
+   */
+  ballotReminder: "ballot-reminder",
+  /** Queued when a ballot opens: tells the rest of the partnership. */
+  ballotOpenedNotification: "ballot-opened-notification",
+  /** Queued when a ballot closes: tells the whole partnership the outcome. */
+  ballotClosedNotification: "ballot-closed-notification",
 } as const;
 
 /** 06:30 UTC, 03:30 in Brasília: when nobody is recording expenses. */
 export const CHALLENGE_CLEANUP_CRON = "30 6 * * *";
+
+/** How many hours before closesAt the reminder job is scheduled to run. */
+export const BALLOT_REMINDER_HOURS = 24;
 
 type QueueName = (typeof queues)[keyof typeof queues];
 
@@ -76,6 +93,10 @@ export const queueOptions: Record<
     retryDelayMax: 300,
     expireInSeconds: 60,
   },
+  [queues.ballotClose]: fanOutOptions,
+  [queues.ballotReminder]: fanOutOptions,
+  [queues.ballotOpenedNotification]: fanOutOptions,
+  [queues.ballotClosedNotification]: fanOutOptions,
 };
 
 export interface EntryNotification {
@@ -88,6 +109,10 @@ export interface EmergencyNotification {
 
 export interface RoleChangeNotification {
   activityId: string;
+}
+
+export interface BallotJob {
+  ballotId: string;
 }
 
 export interface PushDelivery {
@@ -234,4 +259,80 @@ export async function queueRoleChangeNotification(
     db: fromDrizzle(tx, sql),
   });
   if (id === null) throw new Error("role change notification was not queued");
+}
+
+/** When the 24 h reminder for a ballot is due. */
+export function ballotRemindAt(closesAt: Date): Date {
+  return new Date(closesAt.getTime() - BALLOT_REMINDER_HOURS * 3_600_000);
+}
+
+/**
+ * Queues the opening notice, the 24 h reminder and the closing job in the
+ * ballot's opening transaction: all three commit with the ballot or none does.
+ */
+export async function queueBallotOpened(
+  boss: PgBoss,
+  tx: Transaction,
+  ballot: { ballotId: string; closesAt: Date },
+): Promise<void> {
+  const db = fromDrizzle(tx, sql);
+  const data: BallotJob = { ballotId: ballot.ballotId };
+  const openedId = await boss.send(queues.ballotOpenedNotification, data, {
+    db,
+  });
+  if (openedId === null) {
+    throw new Error("ballot opened notification was not queued");
+  }
+  const reminderId = await boss.send(queues.ballotReminder, data, {
+    db,
+    startAfter: ballotRemindAt(ballot.closesAt),
+  });
+  if (reminderId === null) {
+    throw new Error("ballot reminder was not queued");
+  }
+  const closeId = await boss.send(queues.ballotClose, data, {
+    db,
+    startAfter: ballot.closesAt,
+  });
+  if (closeId === null) {
+    throw new Error("ballot close job was not queued");
+  }
+}
+
+export async function queueBallotClosedNotification(
+  boss: PgBoss,
+  tx: Transaction,
+  ballotId: string,
+): Promise<void> {
+  const data: BallotJob = { ballotId };
+  const id = await boss.send(queues.ballotClosedNotification, data, {
+    db: fromDrizzle(tx, sql),
+  });
+  if (id === null) {
+    throw new Error("ballot closed notification was not queued");
+  }
+}
+
+/**
+ * Re-queues a ballot close or reminder job that fired before its target time
+ * (DB vs app clock skew). Uses a relative delay in seconds (>= 1 s) so Postgres
+ * waits even if its clock is ahead of the worker's, and omits singletonKey
+ * because the current job is still active.
+ */
+export async function rescheduleBallotJob(
+  boss: PgBoss,
+  queue: typeof queues.ballotClose | typeof queues.ballotReminder,
+  ballotId: string,
+  target: Date,
+  now: Date,
+): Promise<void> {
+  const delaySeconds = Math.max(
+    1,
+    Math.ceil((target.getTime() - now.getTime()) / 1_000),
+  );
+  const data: BallotJob = { ballotId };
+  const id = await boss.send(queue, data, { startAfter: delaySeconds });
+  if (id === null) {
+    throw new Error(`${queue} reschedule was not queued`);
+  }
 }

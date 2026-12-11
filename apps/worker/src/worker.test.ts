@@ -1,4 +1,7 @@
 import {
+  ballots,
+  ballotVoters,
+  castVote,
   CHALLENGE_CLEANUP_CRON,
   changeRole,
   createChallenge,
@@ -6,6 +9,7 @@ import {
   hashToken,
   listFeed,
   members,
+  openEntryBallot,
   queues,
   type PgBoss,
   startJobQueue,
@@ -260,4 +264,187 @@ describe("the worker", () => {
       );
     });
   });
+
+  it("delivers ballot opened push to other phones and reschedules early reminder and close jobs", async () => {
+    send.mockClear();
+    log.mockClear();
+    const s = await seed(w);
+    const joao = await subscribedPhone(w, s.joao);
+    const maria = await subscribedPhone(w, s.maria);
+    const leo = await subscribedPhone(w, s.leo);
+    const entry = await spend(w, s);
+
+    // Wait for the entry notification to drain, then clear mocks.
+    await vi.waitFor(
+      () =>
+        expect(
+          send.mock.calls.filter(
+            ([, payload]) =>
+              (JSON.parse(payload) as { tag?: string }).tag === entry.id,
+          ),
+        ).toHaveLength(2),
+      { timeout: 10_000, interval: 100 },
+    );
+    send.mockClear();
+    log.mockClear();
+
+    const opened = await openEntryBallot(
+      w.app.db,
+      w.boss,
+      { memberId: s.maria, partnershipId: s.partnershipId },
+      {
+        entryId: entry.id,
+        reason: "Motivo secreto 987",
+        proposal: { kind: "archive" },
+      },
+    );
+
+    // Opening push reaches João and Leo (not Maria, who opened it).
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2), {
+      timeout: 10_000,
+      interval: 100,
+    });
+    expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
+      [joao.endpoint, leo.endpoint].sort(),
+    );
+    for (const [, payload] of send.mock.calls) {
+      expect(JSON.parse(payload)).toMatchObject({
+        title: "Maria propôs arquivar um lançamento.",
+        tag: opened.ballotId,
+        url: `/votacoes/${opened.ballotId}`,
+      });
+    }
+
+    // Fire reminder and close jobs early (simulating DB clock ahead of app).
+    log.mockClear();
+    await w.boss.send(queues.ballotReminder, { ballotId: opened.ballotId });
+    await w.boss.send(queues.ballotClose, { ballotId: opened.ballotId });
+
+    await vi.waitFor(
+      () => {
+        const lines = log.mock.calls.map(([line]) => line);
+        expect(lines).toContainEqual(
+          expect.stringMatching(
+            new RegExp(`^${queues.ballotReminder} \\S+: rescheduled$`),
+          ),
+        );
+        expect(lines).toContainEqual(
+          expect.stringMatching(
+            new RegExp(`^${queues.ballotClose} \\S+: rescheduled$`),
+          ),
+        );
+      },
+      { timeout: 10_000, interval: 100 },
+    );
+
+    // Logs must never leak names, reasons, amounts, or endpoints.
+    for (const [line] of log.mock.calls) {
+      expect(line).not.toContain("Maria");
+      expect(line).not.toContain("Motivo secreto 987");
+      expect(line).not.toContain(maria.endpoint);
+    }
+
+    // Maria votes yes, João votes yes -> unanimous approval closes ballot and
+    // pushes the outcome to all three phones.
+    send.mockClear();
+    await castVote(
+      w.app.db,
+      w.boss,
+      { memberId: s.maria, partnershipId: s.partnershipId },
+      { ballotId: opened.ballotId, vote: "yes" },
+    );
+    await castVote(
+      w.app.db,
+      w.boss,
+      { memberId: s.joao, partnershipId: s.partnershipId },
+      { ballotId: opened.ballotId, vote: "yes" },
+    );
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3), {
+      timeout: 10_000,
+      interval: 100,
+    });
+    expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
+      [joao.endpoint, maria.endpoint, leo.endpoint].sort(),
+    );
+    for (const [, payload] of send.mock.calls) {
+      expect(JSON.parse(payload)).toMatchObject({
+        title: "Votação aprovada.",
+        tag: opened.ballotId,
+        url: `/votacoes/${opened.ballotId}`,
+      });
+    }
+  }, 20_000);
+
+  it("closes overdue ballots on startup before consuming late reminders", async () => {
+    // Stop the shared worker, insert an overdue ballot + a queued reminder,
+    // then start a fresh worker and verify it closes the ballot and sends ONLY
+    // the outcome push (no late reminder).
+    send.mockClear();
+    log.mockClear();
+    const s = await seed(w);
+    const joao = await subscribedPhone(w, s.joao);
+    const maria = await subscribedPhone(w, s.maria);
+    const leo = await subscribedPhone(w, s.leo);
+    const entry = await spend(w, s);
+    await vi.waitFor(
+      () =>
+        expect(
+          send.mock.calls.filter(
+            ([, payload]) =>
+              (JSON.parse(payload) as { tag?: string }).tag === entry.id,
+          ),
+        ).toHaveLength(2),
+      { timeout: 10_000, interval: 100 },
+    );
+
+    await worker.stop({ graceful: false });
+    send.mockClear();
+    log.mockClear();
+
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000);
+    const [overdue] = await w.t.db
+      .insert(ballots)
+      .values({
+        partnershipId: s.partnershipId,
+        kind: "entry",
+        entryId: entry.id,
+        proposal: "archive",
+        rule: "majority",
+        openedBy: s.maria,
+        reason: "Vencida com worker parado",
+        openedAt: new Date(past.getTime() - 7 * 86_400_000),
+        closesAt: past,
+      })
+      .returning({ id: ballots.id });
+    await w.t.db.insert(ballotVoters).values([
+      { ballotId: overdue!.id, memberId: s.joao },
+      { ballotId: overdue!.id, memberId: s.maria },
+    ]);
+    await w.boss.send(queues.ballotReminder, { ballotId: overdue!.id });
+
+    worker = await startJobQueue(w.app.connectionString);
+    await startWorker({ db: w.app.db, boss: worker, send, log });
+
+    const [closedRow] = await w.app.db
+      .select({ outcome: ballots.outcome })
+      .from(ballots)
+      .where(eq(ballots.id, overdue!.id));
+    expect(closedRow!.outcome).toBe("rejected");
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3), {
+      timeout: 10_000,
+      interval: 100,
+    });
+    expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
+      [joao.endpoint, maria.endpoint, leo.endpoint].sort(),
+    );
+    for (const [, payload] of send.mock.calls) {
+      expect(JSON.parse(payload)).toMatchObject({
+        title: "Votação rejeitada.",
+        tag: overdue!.id,
+      });
+    }
+  }, 20_000);
 });

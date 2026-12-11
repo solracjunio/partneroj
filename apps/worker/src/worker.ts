@@ -2,7 +2,10 @@
 // phone, and each push is sent on its own. Also, once a day, the old
 // sign-in challenges go (plan section 6).
 import {
+  type BallotJob,
   CHALLENGE_CLEANUP_CRON,
+  closeBallotIfDue,
+  closeDueBallots,
   type Database,
   deleteStaleChallenges,
   type EmergencyNotification,
@@ -10,6 +13,7 @@ import {
   type PgBoss,
   type PushDelivery,
   queues,
+  rescheduleBallotJob,
   type RoleChangeNotification,
 } from "@partneroj/db";
 
@@ -19,7 +23,14 @@ import {
   type PushSender,
   RetryablePushError,
 } from "./deliver.js";
-import { fanOut, fanOutEmergency, fanOutRoleChange } from "./fan-out.js";
+import {
+  fanOut,
+  fanOutBallotClosed,
+  fanOutBallotOpened,
+  fanOutBallotReminder,
+  fanOutEmergency,
+  fanOutRoleChange,
+} from "./fan-out.js";
 
 /**
  * How often each queue is checked, in seconds. A push goes through two
@@ -85,6 +96,12 @@ export async function startWorker(deps: WorkerDeps): Promise<void> {
   const { db, boss, send, log } = deps;
   const options = { pollingIntervalSeconds: POLLING_SECONDS };
 
+  // Close overdue ballots before consuming queued reminders, so a worker
+  // coming back after downtime records outcomes instead of sending late
+  // reminders for already-expired ballots.
+  const closedOnStartup = await closeDueBallots(db, boss);
+  log(`startup: ${closedOnStartup} due ballots closed`);
+
   await boss.work<EntryNotification>(
     queues.entryNotification,
     options,
@@ -145,5 +162,82 @@ export async function startWorker(deps: WorkerDeps): Promise<void> {
   // default); the next day's run removes those rows as well.
   await boss.schedule(queues.challengeCleanup, CHALLENGE_CLEANUP_CRON, null, {
     tz: "UTC",
+  });
+
+  await boss.work<BallotJob>(queues.ballotClose, options, async (jobs) => {
+    for (const job of jobs) {
+      const outcome = await logged(log, queues.ballotClose, job, async () => {
+        const now = new Date();
+        const result = await closeBallotIfDue(db, boss, job.data.ballotId, {
+          now,
+        });
+        if (result === undefined) return "not found";
+        if (result.state === "open") {
+          await rescheduleBallotJob(
+            boss,
+            queues.ballotClose,
+            job.data.ballotId,
+            result.closesAt,
+            now,
+          );
+          return "rescheduled";
+        }
+        return result.alreadyClosed
+          ? "already closed"
+          : `closed (${result.outcome})`;
+      });
+      log(`${queues.ballotClose} ${job.id}: ${outcome}`);
+    }
+  });
+
+  await boss.work<BallotJob>(queues.ballotReminder, options, async (jobs) => {
+    for (const job of jobs) {
+      const outcome = await logged(
+        log,
+        queues.ballotReminder,
+        job,
+        async () => {
+          const now = new Date();
+          const result = await fanOutBallotReminder(
+            db,
+            boss,
+            job.data.ballotId,
+            now,
+          );
+          if (result.status === "early") {
+            await rescheduleBallotJob(
+              boss,
+              queues.ballotReminder,
+              job.data.ballotId,
+              result.remindAt,
+              now,
+            );
+            return "rescheduled";
+          }
+          return `${result.count} to send`;
+        },
+      );
+      log(`${queues.ballotReminder} ${job.id}: ${outcome}`);
+    }
+  });
+
+  const openedQueue = queues.ballotOpenedNotification;
+  await boss.work<BallotJob>(openedQueue, options, async (jobs) => {
+    for (const job of jobs) {
+      const count = await logged(log, openedQueue, job, () =>
+        fanOutBallotOpened(db, boss, job.data.ballotId, new Date()),
+      );
+      log(`${openedQueue} ${job.id}: ${count} to send`);
+    }
+  });
+
+  const closedQueue = queues.ballotClosedNotification;
+  await boss.work<BallotJob>(closedQueue, options, async (jobs) => {
+    for (const job of jobs) {
+      const count = await logged(log, closedQueue, job, () =>
+        fanOutBallotClosed(db, boss, job.data.ballotId, new Date()),
+      );
+      log(`${closedQueue} ${job.id}: ${count} to send`);
+    }
   });
 }

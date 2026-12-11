@@ -13,9 +13,10 @@ import {
   type Proposal,
 } from "@partneroj/domain";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import type { PgBoss } from "pg-boss";
 import { accountsActive } from "./accounts-categories.js";
 import type { Database } from "./client.js";
-import type { Transaction } from "./jobs.js";
+import { queueBallotOpened, type Transaction } from "./jobs.js";
 import { loadLedger, toDomainEntry } from "./ledger.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
@@ -83,11 +84,12 @@ interface Actor {
  */
 export async function openEntryBallot(
   db: Database,
+  boss: PgBoss,
   actor: Actor,
   request: EntryBallotRequest,
 ): Promise<{ ballotId: string; closesAt: Date }> {
   try {
-    return await db.transaction((tx) => openIn(tx, actor, request));
+    return await db.transaction((tx) => openIn(tx, boss, actor, request));
   } catch (error) {
     if (isUniqueViolation(error)) throw new EntryBallotRefused("ballot-open");
     if (error instanceof DomainError) throw new EntryBallotRefused(error.code);
@@ -97,6 +99,7 @@ export async function openEntryBallot(
 
 async function openIn(
   tx: Transaction,
+  boss: PgBoss,
   actor: Actor,
   request: EntryBallotRequest,
 ): Promise<{ ballotId: string; closesAt: Date }> {
@@ -132,7 +135,7 @@ async function openIn(
     periods: await projectPeriods(tx, projectId),
   });
 
-  return record(tx, actor, request);
+  return record(tx, boss, actor, request);
 }
 
 /** The entry's project and accounts, if it is the actor's partnership's. */
@@ -323,6 +326,7 @@ function toDomainProposal(proposal: EntryBallotProposal): Proposal {
 /** The ballot, its frozen electorate and, on a correction, the proposed entry. */
 async function record(
   tx: Transaction,
+  boss: PgBoss,
   actor: Actor,
   request: EntryBallotRequest,
 ): Promise<{ ballotId: string; closesAt: Date }> {
@@ -383,6 +387,11 @@ async function record(
       ...ballot!,
       ...(proposedEntry === undefined ? {} : { proposedEntry }),
     }),
+  });
+
+  await queueBallotOpened(boss, tx, {
+    ballotId: ballot!.id,
+    closesAt: ballot!.closesAt,
   });
 
   return { ballotId: ballot!.id, closesAt: ballot!.closesAt };
