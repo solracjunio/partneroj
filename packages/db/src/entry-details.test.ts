@@ -5,10 +5,11 @@ import { recordExpense } from "./expenses.js";
 import { installJobQueue, startJobQueue } from "./jobs.js";
 import { createPartnership } from "./partnerships.js";
 import { addCategories, createProject } from "./projects.js";
+import { openEntryBallot } from "./entry-ballots.js";
 import { findEntryDetails } from "./entry-details.js";
 import { addReceipt } from "./receipts.js";
 import { reverseEntry } from "./reversals.js";
-import { categories } from "./schema.js";
+import { categories, members, projects } from "./schema.js";
 import {
   connectAsApp,
   startTestDatabase,
@@ -143,6 +144,59 @@ describe("findEntryDetails", () => {
       reversalOf: s.expense.id,
       canReverse: false,
     });
+  });
+
+  it("lets a voting member contest a confirmed entry, the author included", async () => {
+    const s = await seed();
+    for (const who of [s.joao, s.maria]) {
+      expect(await details(who, s.expense.id)).toMatchObject({
+        canContest: true,
+        openBallotId: null,
+      });
+    }
+  });
+
+  it("does not let a reader contest", async () => {
+    const s = await seed();
+    await t.db
+      .update(members)
+      .set({ role: "reader" })
+      .where(eq(members.id, s.maria.memberId));
+    expect((await details(s.maria, s.expense.id))!.canContest).toBe(false);
+  });
+
+  it("points to the open ballot, and nobody contests while it is open", async () => {
+    const s = await seed();
+    const opened = await openEntryBallot(app.db, boss, s.maria, {
+      entryId: s.expense.id,
+      reason: "valor errado",
+      proposal: { kind: "archive" },
+    });
+    for (const who of [s.joao, s.maria]) {
+      expect(await details(who, s.expense.id)).toMatchObject({
+        canContest: false,
+        openBallotId: opened.ballotId,
+      });
+    }
+  });
+
+  it("does not offer a contest on an undone entry or on a reversal", async () => {
+    const s = await seed();
+    const undo = await reverseEntry(app.db, boss, s.joao, {
+      entryId: s.expense.id,
+      reason: "lancei duas vezes",
+    });
+    expect((await details(s.joao, s.expense.id))!.canContest).toBe(false);
+    expect((await details(s.joao, undo.id))!.canContest).toBe(false);
+  });
+
+  it("does not offer a contest once the settlement is announced", async () => {
+    const s = await seed();
+    await t.db
+      .update(projects)
+      .set({ settlementAnnouncedAt: new Date() })
+      .where(eq(projects.partnershipId, s.partnershipId));
+    expect((await details(s.joao, s.expense.id))!.canContest).toBe(false);
   });
 
   it("is null for another partnership's entry", async () => {

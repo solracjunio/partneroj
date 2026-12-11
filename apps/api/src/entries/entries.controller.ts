@@ -26,6 +26,7 @@ import {
   type ReverseEntryBody,
 } from "@partneroj/contracts";
 import {
+  closeDueBallotForEntry,
   currentProject,
   type Database,
   findEntryDetails,
@@ -73,6 +74,14 @@ export class EntriesController {
     @CurrentMember() member: SessionMember,
     @Param("entryId") entryId: string,
   ): Promise<EntryDetails> {
+    // A ballot past its deadline is closed first, so the screen never offers
+    // "Discordo" or a link to a vote that already ended.
+    if (isUuid(entryId)) {
+      await closeDueBallotForEntry(this.db, this.boss, {
+        entryId,
+        partnershipId: member.partnershipId,
+      });
+    }
     const row = isUuid(entryId)
       ? await findEntryDetails(this.db, {
           entryId,
@@ -105,6 +114,8 @@ export class EntriesController {
       reversalOf: row.reversalOf,
       canReverse: row.canReverse,
       canAddReceipt: mayAddReceipt(member, { authorId: row.author.id }),
+      canContest: row.canContest,
+      openBallotId: row.openBallotId,
     };
   }
 

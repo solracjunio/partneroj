@@ -472,6 +472,27 @@ describe("GET /entries/:entryId", () => {
     });
   });
 
+  it("offers Discordo, then points to the ballot it opened", async () => {
+    const { s, joao, entryId } = await recorded();
+    const maria = await signIn(s.maria);
+    const before = await http().get(`/entries/${entryId}`).set("Cookie", maria);
+    expect(before.body).toMatchObject({ canContest: true, openBallotId: null });
+    const opened = await http()
+      .post(`/entries/${entryId}/ballots`)
+      .set("Cookie", maria)
+      .send({ reason: "valor errado", proposal: { kind: "archive" } })
+      .expect(201);
+    for (const cookie of [maria, joao]) {
+      const after = await http()
+        .get(`/entries/${entryId}`)
+        .set("Cookie", cookie);
+      expect(after.body).toMatchObject({
+        canContest: false,
+        openBallotId: (opened.body as { id: string }).id,
+      });
+    }
+  });
+
   it("offers the undo to the author, and shows it after", async () => {
     const { joao, entryId } = await recorded();
     const before = await http().get(`/entries/${entryId}`).set("Cookie", joao);

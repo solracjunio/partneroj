@@ -10,6 +10,8 @@ import type {
   EntryDetails,
   Feed,
   MarkRead,
+  OpenedBallot,
+  OpenEntryBallotBody,
   NewExpense,
   ProjectBalances,
   RecordedExpense,
@@ -255,6 +257,18 @@ export const api = {
         body: JSON.stringify(body),
       },
       json<RecordedReversal>,
+    ),
+
+  /** "Discordo deste lançamento": opens the ballot; 409 when it can't be. */
+  openBallot: (entryId: string, body: OpenEntryBallotBody) =>
+    call(
+      `/entries/${encodeURIComponent(entryId)}/ballots`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      json<OpenedBallot>,
     ),
 
   /** "Votações": a page of ballots, newest first; `before` is the cursor. */

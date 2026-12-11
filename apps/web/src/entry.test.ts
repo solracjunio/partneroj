@@ -24,6 +24,8 @@ function entry(overrides: Partial<EntryDetails> = {}): EntryDetails {
     reversalOf: null,
     canReverse: false,
     canAddReceipt: false,
+    canContest: false,
+    openBallotId: null,
     ...overrides,
   };
 }
