@@ -9,11 +9,11 @@ import {
   type Outcome,
   type Proposal,
 } from "@partneroj/domain";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, isNull, lte } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { accountsActive } from "./accounts-categories.js";
 import type { Database } from "./client.js";
-import type { Transaction } from "./jobs.js";
+import { queueBallotClosedNotification, type Transaction } from "./jobs.js";
 import { loadLedger, toDomainEntry } from "./ledger.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { auditJson, recordEntryIn } from "./record-entry.js";
@@ -97,7 +97,7 @@ function parseOutcomeReason(stored: string | null): BallotOutcomeReason | null {
 }
 
 export type CloseBallotResult =
-  | { state: "open"; yes: number; no: number }
+  | { state: "open"; yes: number; no: number; closesAt: Date }
   | {
       state: "closed";
       outcome: Outcome;
@@ -175,7 +175,12 @@ export async function closeBallotIfDueIn(
   // and account checks.
   const prelim = tallyBallot(domainBallot, now, () => true);
   if (prelim.state === "open") {
-    return { state: "open", yes: prelim.yes, no: prelim.no };
+    return {
+      state: "open",
+      yes: prelim.yes,
+      no: prelim.no,
+      closesAt: row.closesAt,
+    };
   }
 
   let outcome: Outcome = prelim.outcome;
@@ -206,6 +211,8 @@ export async function closeBallotIfDueIn(
     after: auditJson({ outcome, outcomeReason, closedAt }),
   });
 
+  await queueBallotClosedNotification(boss, tx, row.id);
+
   return {
     state: "closed",
     outcome,
@@ -213,6 +220,33 @@ export async function closeBallotIfDueIn(
     closedAt,
     alreadyClosed: false,
   };
+}
+
+/**
+ * Closes every open ballot whose deadline has already passed (used when the
+ * worker starts up, before consuming queued reminders). Returns how many
+ * ballots transitioned from open to closed.
+ */
+export async function closeDueBallots(
+  db: Database,
+  boss: PgBoss,
+  options: { now?: Date } = {},
+): Promise<number> {
+  const now = options.now ?? new Date();
+  const due = await db
+    .select({ id: ballots.id })
+    .from(ballots)
+    .where(and(isNull(ballots.outcome), lte(ballots.closesAt, now)))
+    .orderBy(asc(ballots.closesAt));
+
+  let closed = 0;
+  for (const row of due) {
+    const result = await closeBallotIfDue(db, boss, row.id, { now });
+    if (result?.state === "closed" && !result.alreadyClosed) {
+      closed += 1;
+    }
+  }
+  return closed;
 }
 
 type BallotRow = typeof ballots.$inferSelect;

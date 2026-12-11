@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 
 import type { PushMessage } from "@partneroj/contracts";
 import {
+  ballotClosedNotice,
+  ballotOpenedNotice,
+  ballotReminderNotice,
   type Database,
   emergencyNotice,
   entryNotice,
@@ -15,6 +18,9 @@ import {
 } from "@partneroj/db";
 
 import {
+  ballotClosedMessage,
+  ballotOpenedMessage,
+  ballotReminderMessage,
   emergencyMessage,
   entryMessage,
   roleChangeMessage,
@@ -81,6 +87,54 @@ export async function fanOutRoleChange(
   if (notice === null) return 0;
   return queueDeliveries(boss, activityId, notice, now, () =>
     roleChangeMessage(activityId),
+  );
+}
+
+export async function fanOutBallotOpened(
+  db: Database,
+  boss: PgBoss,
+  ballotId: string,
+  now: Date,
+): Promise<number> {
+  const notice = await ballotOpenedNotice(db, ballotId);
+  if (notice === null) return 0;
+  return queueDeliveries(boss, `ballot-opened:${ballotId}`, notice, now, () =>
+    ballotOpenedMessage(notice),
+  );
+}
+
+export type BallotReminderFanOut =
+  { status: "early"; remindAt: Date } | { status: "queued"; count: number };
+
+export async function fanOutBallotReminder(
+  db: Database,
+  boss: PgBoss,
+  ballotId: string,
+  now: Date,
+): Promise<BallotReminderFanOut> {
+  const notice = await ballotReminderNotice(db, ballotId, now);
+  if (notice === null) return { status: "queued", count: 0 };
+  if (notice.status === "early") return notice;
+  const count = await queueDeliveries(
+    boss,
+    `ballot-reminder:${ballotId}`,
+    notice,
+    now,
+    () => ballotReminderMessage(notice),
+  );
+  return { status: "queued", count };
+}
+
+export async function fanOutBallotClosed(
+  db: Database,
+  boss: PgBoss,
+  ballotId: string,
+  now: Date,
+): Promise<number> {
+  const notice = await ballotClosedNotice(db, ballotId);
+  if (notice === null) return 0;
+  return queueDeliveries(boss, `ballot-closed:${ballotId}`, notice, now, () =>
+    ballotClosedMessage(notice),
   );
 }
 

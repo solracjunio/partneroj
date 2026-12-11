@@ -122,12 +122,12 @@ describe("ballot reading and closing on read", () => {
     const e1 = await s.addExpense("Cimento", 10000n);
     const e2 = await s.addExpense("Areia", 20000n);
 
-    const b1 = await openEntryBallot(app.db, s.as(s.brunoId), {
+    const b1 = await openEntryBallot(app.db, boss, s.as(s.brunoId), {
       entryId: e1.id,
       reason: "duplicado",
       proposal: { kind: "archive" },
     });
-    const b2 = await openEntryBallot(app.db, s.as(s.brunoId), {
+    const b2 = await openEntryBallot(app.db, boss, s.as(s.brunoId), {
       entryId: e2.id,
       reason: "valor errado",
       proposal: { kind: "archive" },
@@ -206,12 +206,12 @@ describe("ballot reading and closing on read", () => {
     const ea = await a.addExpense("Tijolo");
     const eb = await b.addExpense("Telha");
 
-    const ba = await openEntryBallot(app.db, a.as(a.brunoId), {
+    const ba = await openEntryBallot(app.db, boss, a.as(a.brunoId), {
       entryId: ea.id,
       reason: "conferir",
       proposal: { kind: "archive" },
     });
-    const bb = await openEntryBallot(app.db, b.as(b.brunoId), {
+    const bb = await openEntryBallot(app.db, boss, b.as(b.brunoId), {
       entryId: eb.id,
       reason: "conferir",
       proposal: { kind: "archive" },
@@ -266,7 +266,7 @@ describe("ballot reading and closing on read", () => {
     const s = await seed("Detalhe");
     const e = await s.addExpense("Cimento", 50000n);
 
-    const opened = await openEntryBallot(app.db, s.as(s.brunoId), {
+    const opened = await openEntryBallot(app.db, boss, s.as(s.brunoId), {
       entryId: e.id,
       reason: "era 400 reais",
       proposal: {

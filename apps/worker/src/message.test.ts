@@ -1,7 +1,18 @@
-import type { EntryNotice } from "@partneroj/db";
+import type {
+  BallotClosedNotice,
+  BallotOpenedNotice,
+  BallotReminderNotice,
+  EntryNotice,
+} from "@partneroj/db";
 import { describe, expect, it } from "vitest";
 
-import { emergencyMessage, entryMessage } from "./message.js";
+import {
+  ballotClosedMessage,
+  ballotOpenedMessage,
+  ballotReminderMessage,
+  emergencyMessage,
+  entryMessage,
+} from "./message.js";
 
 it("sends a generic emergency message that opens Atividades", () => {
   expect(emergencyMessage("activity-id")).toEqual({
@@ -77,5 +88,101 @@ describe("entryMessage", () => {
     expect(entryMessage({ ...expense, amount: 1n }).title).toBe(
       "João fez um gasto de R$ 0,01 em Material.",
     );
+  });
+});
+
+const ballotId = "01a1c25b-7bf8-7cea-b37d-5194960ba97f";
+
+describe("ballot messages", () => {
+  const opened: BallotOpenedNotice = {
+    ballotId,
+    kind: "entry",
+    proposal: "archive",
+    openedByName: "Maria",
+    reason: "Gasto duplicado",
+    createdAt: new Date("2027-01-12T12:00:00Z"),
+    closesAt: new Date("2027-01-19T12:00:00Z"),
+    subscriptionIds: [],
+  };
+
+  it("formats ballotOpenedMessage for archive, correct and generic ballots", () => {
+    expect(ballotOpenedMessage(opened)).toEqual({
+      title: "Maria propôs arquivar um lançamento.",
+      body: 'Motivo: "Gasto duplicado"',
+      tag: ballotId,
+      url: `/votacoes/${ballotId}`,
+    });
+    expect(ballotOpenedMessage({ ...opened, proposal: "correct" }).title).toBe(
+      "Maria propôs corrigir um lançamento.",
+    );
+    expect(
+      ballotOpenedMessage({ ...opened, kind: "member", proposal: null }),
+    ).toEqual({
+      title: "Uma votação na sociedade foi aberta.",
+      body: "Toque para ver em Votações.",
+      tag: ballotId,
+      url: `/votacoes/${ballotId}`,
+    });
+  });
+
+  it("formats ballotReminderMessage without naming who voted or abstained", () => {
+    const reminder: Extract<BallotReminderNotice, { status: "due" }> = {
+      status: "due",
+      ballotId,
+      kind: "entry",
+      proposal: "archive",
+      openedByName: "Maria",
+      createdAt: new Date("2027-01-18T12:00:00Z"),
+      closesAt: new Date("2027-01-19T12:00:00Z"),
+      subscriptionIds: [],
+    };
+    expect(ballotReminderMessage(reminder)).toEqual({
+      title: "Faltam 24 h para votar.",
+      body: "Você ainda não votou na proposta de Maria.",
+      tag: ballotId,
+      url: `/votacoes/${ballotId}`,
+    });
+    expect(
+      ballotReminderMessage({ ...reminder, kind: "member", proposal: null }),
+    ).toEqual({
+      title: "Faltam 24 h para votar.",
+      body: "Você ainda não votou. Toque para ver em Votações.",
+      tag: ballotId,
+      url: `/votacoes/${ballotId}`,
+    });
+  });
+
+  it("formats ballotClosedMessage for all four outcomes", () => {
+    const base: BallotClosedNotice = {
+      ballotId,
+      kind: "entry",
+      proposal: "archive",
+      outcome: "approved",
+      outcomeReason: null,
+      createdAt: new Date("2027-01-19T12:00:00Z"),
+      subscriptionIds: [],
+    };
+
+    expect(ballotClosedMessage(base)).toEqual({
+      title: "Votação aprovada.",
+      body: "A proposta foi aplicada. Toque para ver o resultado.",
+      tag: ballotId,
+      url: `/votacoes/${ballotId}`,
+    });
+    expect(ballotClosedMessage({ ...base, outcome: "rejected" }).title).toBe(
+      "Votação rejeitada.",
+    );
+    expect(ballotClosedMessage({ ...base, outcome: "moot" })).toMatchObject({
+      title: "Votação encerrada: o lançamento foi desfeito.",
+      tag: ballotId,
+      url: `/votacoes/${ballotId}`,
+    });
+    expect(
+      ballotClosedMessage({
+        ...base,
+        outcome: "no-effect",
+        outcomeReason: "account-overdrawn",
+      }).title,
+    ).toBe("Votação aprovada, mas sem efeito.");
   });
 });

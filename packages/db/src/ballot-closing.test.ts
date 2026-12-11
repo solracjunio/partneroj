@@ -3,7 +3,7 @@ import type { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { archiveChoice, createChoice } from "./accounts-categories.js";
 import { listAudit } from "./audit.js";
-import { closeBallotIfDue } from "./ballot-closing.js";
+import { closeBallotIfDue, closeDueBallots } from "./ballot-closing.js";
 import { castVote, VoteRefused } from "./ballot-votes.js";
 import { EntryBallotRefused, openEntryBallot } from "./entry-ballots.js";
 import { findEntryDetails } from "./entry-details.js";
@@ -115,7 +115,7 @@ describe("closeBallotIfDue", () => {
 
   it("applies an approved archive ballot on the deciding vote, with audit and no entry push", async () => {
     const s = await seed({ rule: "unanimity" });
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "  Gasto pessoal  ",
       proposal: { kind: "archive" },
@@ -212,7 +212,7 @@ describe("closeBallotIfDue", () => {
 
   it("applies an approved correction ballot, blocks reversing or contesting the corrected entry", async () => {
     const s = await seed({ rule: "unanimity" });
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Valor era 250",
       proposal: {
@@ -276,7 +276,7 @@ describe("closeBallotIfDue", () => {
 
     // Contesting the corrected entry is also refused.
     await expect(
-      openEntryBallot(app.db, s.bruno, {
+      openEntryBallot(app.db, boss, s.bruno, {
         entryId: corrected.id,
         reason: "Discordo de novo",
         proposal: { kind: "archive" },
@@ -291,7 +291,7 @@ describe("closeBallotIfDue", () => {
 
   it("rejects immediately on the first no under unanimity", async () => {
     const s = await seed({ rule: "unanimity" });
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Dúvida",
       proposal: { kind: "archive" },
@@ -326,7 +326,7 @@ describe("closeBallotIfDue", () => {
         { name: "Bruno", role: "admin" },
       ],
     });
-    const b1 = await openEntryBallot(app.db, tied.bruno, {
+    const b1 = await openEntryBallot(app.db, boss, tied.bruno, {
       entryId: tied.expense.id,
       reason: "Empate",
       proposal: { kind: "archive" },
@@ -347,7 +347,7 @@ describe("closeBallotIfDue", () => {
 
     // 3 voters under majority: only 1 yes, 2 abstain -> rejected at deadline.
     const abstain = await seed({ rule: "majority" });
-    const b2 = await openEntryBallot(app.db, abstain.bruno, {
+    const b2 = await openEntryBallot(app.db, boss, abstain.bruno, {
       entryId: abstain.expense.id,
       reason: "Abstenção",
       proposal: { kind: "archive" },
@@ -371,7 +371,7 @@ describe("closeBallotIfDue", () => {
 
   it("closes an open ballot as moot when the author reverses the entry", async () => {
     const s = await seed({ rule: "unanimity" });
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Lançou duplicado",
       proposal: { kind: "archive" },
@@ -423,7 +423,7 @@ describe("closeBallotIfDue", () => {
       .returning();
 
     // Ballot to archive the contribution (valid at opening: balance is 500 -> 0).
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: contrib!.id,
       reason: "Aporte errado",
       proposal: { kind: "archive" },
@@ -480,7 +480,7 @@ describe("closeBallotIfDue", () => {
       authorId: s.bruno.memberId,
       source: "app",
     });
-    const reopened = await openEntryBallot(app.db, s.bruno, {
+    const reopened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: contrib!.id,
       reason: "Agora tem saldo",
       proposal: { kind: "archive" },
@@ -506,7 +506,7 @@ describe("closeBallotIfDue", () => {
       })
       .returning();
 
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: contrib!.id,
       reason: "Estornar aporte",
       proposal: { kind: "archive" },
@@ -550,7 +550,7 @@ describe("closeBallotIfDue", () => {
 
   it("keeps the frozen electorate when a member's role changes after opening", async () => {
     const s = await seed({ rule: "unanimity" });
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Testar papel congelado",
       proposal: { kind: "archive" },
@@ -589,7 +589,7 @@ describe("closeBallotIfDue", () => {
 
   it("is idempotent on repeated and concurrent closeBallotIfDue calls", async () => {
     const s = await seed({ rule: "majority" });
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Concorrência",
       proposal: { kind: "archive" },
@@ -711,7 +711,7 @@ describe("closeBallotIfDue", () => {
       source: "app",
     });
 
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Saiu da conta da obra",
       proposal: {
@@ -781,7 +781,7 @@ describe("closeBallotIfDue", () => {
       source: "app",
     });
 
-    const overdrawn = await openEntryBallot(app.db, s.bruno, {
+    const overdrawn = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Valor maior na conta",
       proposal: {
@@ -825,7 +825,7 @@ describe("closeBallotIfDue", () => {
     expect(overdrawnRow!.outcomeReason).toBe("account-overdrawn");
 
     // Reopen a correction targeting the same account, then zero and archive it.
-    const archived = await openEntryBallot(app.db, s.bruno, {
+    const archived = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Usar conta que será arquivada",
       proposal: {
@@ -1014,7 +1014,7 @@ describe("closeBallotIfDue", () => {
 
   it("serializes a concurrent author reversal and deciding vote cleanly", async () => {
     const s = await seed({ rule: "unanimity" });
-    const opened = await openEntryBallot(app.db, s.bruno, {
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
       entryId: s.expense.id,
       reason: "Corrida voto vs estorno",
       proposal: { kind: "archive" },
@@ -1086,5 +1086,120 @@ describe("closeBallotIfDue", () => {
       expect(reversals[0]!.source).toBe("app");
       expect(voteResult).toEqual(new VoteRefused("ballot-closed"));
     }
+
+    const { rows: closedJobs } = await t.db.$client.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pgboss.job
+        WHERE name = $1 AND data->>'ballotId' = $2`,
+      [queues.ballotClosedNotification, opened.ballotId],
+    );
+    expect(Number(closedJobs[0]!.n)).toBe(1);
+  });
+});
+
+describe("closeBallotIfDue notifications and closeDueBallots", () => {
+  it("returns closesAt while the ballot is open and queues no closed notification", async () => {
+    const s = await seed({ rule: "majority" });
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
+      entryId: s.expense.id,
+      reason: "Ainda aberta",
+      proposal: { kind: "archive" },
+    });
+
+    const result = await closeBallotIfDue(app.db, boss, opened.ballotId, {
+      now: new Date(opened.closesAt.getTime() - 1_000),
+    });
+    expect(result).toEqual({
+      state: "open",
+      yes: 0,
+      no: 0,
+      closesAt: opened.closesAt,
+    });
+
+    const { rows } = await t.db.$client.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pgboss.job
+        WHERE name = $1 AND data->>'ballotId' = $2`,
+      [queues.ballotClosedNotification, opened.ballotId],
+    );
+    expect(Number(rows[0]!.n)).toBe(0);
+  });
+
+  it("queues exactly one closed notification even when closeBallotIfDue runs repeatedly", async () => {
+    const s = await seed({ rule: "majority" });
+    const opened = await openEntryBallot(app.db, boss, s.bruno, {
+      entryId: s.expense.id,
+      reason: "Prazo vencido",
+      proposal: { kind: "archive" },
+    });
+    const afterDeadline = new Date(opened.closesAt.getTime() + 1_000);
+
+    const first = await closeBallotIfDue(app.db, boss, opened.ballotId, {
+      now: afterDeadline,
+    });
+    const second = await closeBallotIfDue(app.db, boss, opened.ballotId, {
+      now: afterDeadline,
+    });
+
+    expect(first).toMatchObject({
+      state: "closed",
+      outcome: "rejected",
+      alreadyClosed: false,
+    });
+    expect(second).toMatchObject({
+      state: "closed",
+      outcome: "rejected",
+      alreadyClosed: true,
+    });
+
+    const { rows } = await t.db.$client.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pgboss.job
+        WHERE name = $1 AND data->>'ballotId' = $2`,
+      [queues.ballotClosedNotification, opened.ballotId],
+    );
+    expect(Number(rows[0]!.n)).toBe(1);
+  });
+
+  it("closeDueBallots closes only open ballots past their deadline", async () => {
+    const dueSeed = await seed({ rule: "majority", name: "Obra Vencida" });
+    const openSeed = await seed({ rule: "majority", name: "Obra Aberta" });
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000);
+    const [dueBallot] = await t.db
+      .insert(ballots)
+      .values({
+        partnershipId: dueSeed.partnershipId,
+        kind: "entry",
+        entryId: dueSeed.expense.id,
+        proposal: "archive",
+        rule: "majority",
+        openedBy: dueSeed.bruno.memberId,
+        reason: "Vencida",
+        openedAt: new Date(past.getTime() - 7 * DAY_MS),
+        closesAt: past,
+      })
+      .returning({ id: ballots.id });
+    await t.db.insert(ballotVoters).values([
+      { ballotId: dueBallot!.id, memberId: dueSeed.ana.memberId },
+      { ballotId: dueBallot!.id, memberId: dueSeed.bruno.memberId },
+      { ballotId: dueBallot!.id, memberId: dueSeed.caio!.memberId },
+    ]);
+    const openBallot = await openEntryBallot(app.db, boss, openSeed.bruno, {
+      entryId: openSeed.expense.id,
+      reason: "No prazo",
+      proposal: { kind: "archive" },
+    });
+
+    const closed = await closeDueBallots(app.db, boss, { now });
+    expect(closed).toBeGreaterThanOrEqual(1);
+
+    const [dueRow] = await app.db
+      .select({ outcome: ballots.outcome })
+      .from(ballots)
+      .where(eq(ballots.id, dueBallot!.id));
+    const [openRow] = await app.db
+      .select({ outcome: ballots.outcome })
+      .from(ballots)
+      .where(eq(ballots.id, openBallot.ballotId));
+    expect(dueRow!.outcome).toBe("rejected");
+    expect(openRow!.outcome).toBeNull();
   });
 });

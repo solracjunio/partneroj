@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { archiveChoice, createChoice } from "./accounts-categories.js";
 import {
@@ -6,6 +7,12 @@ import {
   openEntryBallot,
   type NewProposedEntry,
 } from "./entry-ballots.js";
+import {
+  ballotRemindAt,
+  installJobQueue,
+  queues,
+  startJobQueue,
+} from "./jobs.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { createPartnership } from "./partnerships.js";
 import { addCategories, createProject } from "./projects.js";
@@ -30,11 +37,15 @@ import {
 
 let t: TestDatabase;
 let app: AppConnection;
+let boss: PgBoss;
 beforeAll(async () => {
   t = await startTestDatabase();
+  await installJobQueue(t.connectionString);
   app = await connectAsApp(t);
+  boss = await startJobQueue(app.connectionString, { sendOnly: true });
 });
 afterAll(async () => {
+  await boss?.stop({ graceful: false });
   await app?.db.$client.end();
   await t?.stop();
 });
@@ -180,7 +191,7 @@ describe("openEntryBallot records", () => {
     for (const rule of ["majority", "unanimity"] as const) {
       const s = await seed({ rule });
       const before = Date.now();
-      const opened = await openEntryBallot(app.db, s.bruno, archive(s));
+      const opened = await openEntryBallot(app.db, boss, s.bruno, archive(s));
       const [ballot] = (await written(s)).ballots;
       expect(ballot).toMatchObject({
         id: opened.ballotId,
@@ -203,7 +214,7 @@ describe("openEntryBallot records", () => {
 
   it("the entry a correction proposes, every column of it", async () => {
     const s = await seed();
-    const opened = await openEntryBallot(app.db, s.caio, correct(s));
+    const opened = await openEntryBallot(app.db, boss, s.caio, correct(s));
     const { ballots: rows, proposed } = await written(s);
     expect(rows[0]!.proposal).toBe("correct");
     expect(proposed).toEqual([
@@ -220,7 +231,7 @@ describe("openEntryBallot records", () => {
 
   it("the electorate: today's admins and partners, the author and the opener among them, no reader", async () => {
     const s = await seed();
-    await openEntryBallot(app.db, s.bruno, archive(s));
+    await openEntryBallot(app.db, boss, s.bruno, archive(s));
     const { voters } = await written(s);
     expect(voters.map((v) => v.memberId).sort()).toEqual(
       [s.ana.memberId, s.bruno.memberId, s.caio.memberId].sort(),
@@ -229,7 +240,7 @@ describe("openEntryBallot records", () => {
 
   it("a frozen electorate: promoting the reader later doesn't add a voter", async () => {
     const s = await seed();
-    await openEntryBallot(app.db, s.bruno, archive(s));
+    await openEntryBallot(app.db, boss, s.bruno, archive(s));
     await t.db
       .update(members)
       .set({ role: "partner" })
@@ -248,11 +259,11 @@ describe("openEntryBallot refuses, writing nothing", () => {
     const s = await seed();
     const other = await seed({ name: "Outra Obra" });
     expect(
-      await refusal(openEntryBallot(app.db, other.bruno, archive(s))),
+      await refusal(openEntryBallot(app.db, boss, other.bruno, archive(s))),
     ).toBe("entry-not-found");
     expect(
       await refusal(
-        openEntryBallot(app.db, s.bruno, {
+        openEntryBallot(app.db, boss, s.bruno, {
           ...archive(s),
           entryId: "0190f0f0-0000-7000-8000-000000000000",
         }),
@@ -264,26 +275,27 @@ describe("openEntryBallot refuses, writing nothing", () => {
   it("a reason longer than a reversal's, as a bug: the API checks it first", async () => {
     const s = await seed();
     await expect(
-      openEntryBallot(app.db, s.bruno, archive(s, "x".repeat(201))),
+      openEntryBallot(app.db, boss, s.bruno, archive(s, "x".repeat(201))),
     ).rejects.toThrow(RangeError);
     expect(
       await refusal(
-        openEntryBallot(app.db, s.bruno, archive(s, "x".repeat(200))),
+        openEntryBallot(app.db, boss, s.bruno, archive(s, "x".repeat(200))),
       ),
     ).toBe("opened");
   });
 
   it("a reader: they don't vote, so they don't open ballots", async () => {
     const s = await seed();
-    expect(await refusal(openEntryBallot(app.db, s.davi, archive(s)))).toBe(
-      "not-voter",
-    );
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.davi, archive(s))),
+    ).toBe("not-voter");
     // A member id that isn't the partnership's, as no session would give.
     const other = await seed({ name: "Obra de Fora" });
     expect(
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           { memberId: other.bruno.memberId, partnershipId: s.partnershipId },
           archive(s),
         ),
@@ -306,7 +318,9 @@ describe("openEntryBallot refuses, writing nothing", () => {
         },
       ])
         expect(
-          await refusal(openEntryBallot(app.db, s.bruno, correct(s, sides))),
+          await refusal(
+            openEntryBallot(app.db, boss, s.bruno, correct(s, sides)),
+          ),
         ).toBe("member-without-weight");
     }
     await expectNothingWritten(s);
@@ -319,6 +333,7 @@ describe("openEntryBallot refuses, writing nothing", () => {
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, { fromMemberId: null, fromAccountId: other.accountId }),
         ),
@@ -328,6 +343,7 @@ describe("openEntryBallot refuses, writing nothing", () => {
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, {
             type: "transfer",
@@ -343,6 +359,7 @@ describe("openEntryBallot refuses, writing nothing", () => {
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, { categoryId: other.categoryId }),
         ),
@@ -361,6 +378,7 @@ describe("openEntryBallot refuses, writing nothing", () => {
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, { fromMemberId: null, fromAccountId: s.accountId }),
         ),
@@ -370,6 +388,7 @@ describe("openEntryBallot refuses, writing nothing", () => {
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, {
             type: "transfer",
@@ -382,9 +401,9 @@ describe("openEntryBallot refuses, writing nothing", () => {
       ),
     ).toBe("account-not-found");
     await archiveChoice(app.db, s.ana, "category", s.categoryId);
-    expect(await refusal(openEntryBallot(app.db, s.bruno, correct(s)))).toBe(
-      "category-not-found",
-    );
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.bruno, correct(s))),
+    ).toBe("category-not-found");
     await expectNothingWritten(s);
   });
 
@@ -423,13 +442,13 @@ describe("openEntryBallot refuses, writing nothing", () => {
     // The account is the transfer's "from" side and the contribution's "to".
     for (const entry of [transfer!, contribution!]) {
       const onIt = { ...archive(s), entryId: entry.id };
-      expect(await refusal(openEntryBallot(app.db, s.bruno, onIt))).toBe(
+      expect(await refusal(openEntryBallot(app.db, boss, s.bruno, onIt))).toBe(
         "account-archived",
       );
     }
     expect(
       await refusal(
-        openEntryBallot(app.db, s.bruno, {
+        openEntryBallot(app.db, boss, s.bruno, {
           ...correct(s),
           entryId: transfer!.id,
         }),
@@ -441,13 +460,14 @@ describe("openEntryBallot refuses, writing nothing", () => {
   it("what the domain refuses, with the domain's code", async () => {
     const s = await seed();
     expect(
-      await refusal(openEntryBallot(app.db, s.bruno, archive(s, "  "))),
+      await refusal(openEntryBallot(app.db, boss, s.bruno, archive(s, "  "))),
     ).toBe("reason-required");
     // A correction from the account, which holds nothing.
     expect(
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, { fromMemberId: null, fromAccountId: s.accountId }),
         ),
@@ -469,6 +489,7 @@ describe("openEntryBallot refuses, writing nothing", () => {
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, { accrualOn: "2027-02-10" }),
         ),
@@ -485,6 +506,7 @@ describe("openEntryBallot refuses, writing nothing", () => {
       await refusal(
         openEntryBallot(
           app.db,
+          boss,
           s.bruno,
           correct(s, { accrualOn: "2027-03-10" }),
         ),
@@ -498,9 +520,9 @@ describe("openEntryBallot refuses, writing nothing", () => {
       .update(projects)
       .set({ settlementAnnouncedAt: new Date() })
       .where(eq(projects.id, s.projectId));
-    expect(await refusal(openEntryBallot(app.db, s.bruno, archive(s)))).toBe(
-      "settlement-announced",
-    );
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.bruno, archive(s))),
+    ).toBe("settlement-announced");
     await expectNothingWritten(s);
   });
 
@@ -518,9 +540,9 @@ describe("openEntryBallot refuses, writing nothing", () => {
       reversalOf: s.entryId,
       reversalReason: "Lancei duas vezes",
     });
-    expect(await refusal(openEntryBallot(app.db, s.bruno, archive(s)))).toBe(
-      "already-reversed",
-    );
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.bruno, archive(s))),
+    ).toBe("already-reversed");
     await expectNothingWritten(s);
   });
 });
@@ -528,29 +550,29 @@ describe("openEntryBallot refuses, writing nothing", () => {
 describe("openEntryBallot and the earlier ballots", () => {
   it("refuses a second ballot while one is open, and after one was decided", async () => {
     const s = await seed();
-    await openEntryBallot(app.db, s.bruno, archive(s));
-    expect(await refusal(openEntryBallot(app.db, s.caio, archive(s)))).toBe(
-      "ballot-open",
-    );
+    await openEntryBallot(app.db, boss, s.bruno, archive(s));
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.caio, archive(s))),
+    ).toBe("ballot-open");
     await t.db
       .update(ballots)
       .set({ outcome: "rejected", closedAt: new Date() })
       .where(eq(ballots.entryId, s.entryId));
-    expect(await refusal(openEntryBallot(app.db, s.caio, archive(s)))).toBe(
-      "already-contested",
-    );
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.caio, archive(s))),
+    ).toBe("already-contested");
   });
 
   it("opens again after a ballot with no effect", async () => {
     const s = await seed();
-    await openEntryBallot(app.db, s.bruno, archive(s));
+    await openEntryBallot(app.db, boss, s.bruno, archive(s));
     await t.db
       .update(ballots)
       .set({ outcome: "no-effect", closedAt: new Date() })
       .where(eq(ballots.entryId, s.entryId));
-    expect(await refusal(openEntryBallot(app.db, s.caio, archive(s)))).toBe(
-      "opened",
-    );
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.caio, archive(s))),
+    ).toBe("opened");
   });
 
   it("lets only one of two openings at the same moment through: the index refuses the other", async () => {
@@ -570,7 +592,7 @@ describe("openEntryBallot and the earlier ballots", () => {
         reason: "Primeira",
         closesAt: new Date(Date.now() + 7 * DAY_MS),
       });
-      pending = refusal(openEntryBallot(app.db, s.caio, archive(s)));
+      pending = refusal(openEntryBallot(app.db, boss, s.caio, archive(s)));
       await waitForALockWait(t);
     });
     expect(await pending).toBe("ballot-open");
@@ -590,10 +612,70 @@ describe("openEntryBallot and the partnership's lock", () => {
         .update(projects)
         .set({ settlementAnnouncedAt: new Date() })
         .where(eq(projects.id, s.projectId));
-      pending = refusal(openEntryBallot(app.db, s.bruno, archive(s)));
+      pending = refusal(openEntryBallot(app.db, boss, s.bruno, archive(s)));
       await waitForALockWait(t);
     });
     expect(await pending).toBe("settlement-announced");
     expect((await written(s)).ballots).toEqual([]);
+  });
+});
+
+describe("openEntryBallot and pg-boss jobs", () => {
+  async function ballotJobsFor(ballotId: string) {
+    const { rows } = await t.db.$client.query<{
+      name: string;
+      start_after: Date;
+    }>(
+      `SELECT name, start_after FROM pgboss.job
+        WHERE data->>'ballotId' = $1
+        ORDER BY name`,
+      [ballotId],
+    );
+    return rows;
+  }
+
+  it("queues opening notice, 24 h reminder and close job in the same transaction", async () => {
+    const s = await seed();
+    const opened = await openEntryBallot(app.db, boss, s.bruno, archive(s));
+
+    const jobs = await ballotJobsFor(opened.ballotId);
+    expect(jobs.map((j) => j.name)).toEqual([
+      queues.ballotClose,
+      queues.ballotOpenedNotification,
+      queues.ballotReminder,
+    ]);
+    const byName = new Map(jobs.map((j) => [j.name, j.start_after]));
+    expect(byName.get(queues.ballotClose)?.getTime()).toBe(
+      opened.closesAt.getTime(),
+    );
+    expect(byName.get(queues.ballotReminder)?.getTime()).toBe(
+      ballotRemindAt(opened.closesAt).getTime(),
+    );
+  });
+
+  it("queues no jobs when opening is refused", async () => {
+    const s = await seed();
+    const { rows: before } = await t.db.$client.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pgboss.job WHERE name IN ($1, $2, $3)`,
+      [
+        queues.ballotOpenedNotification,
+        queues.ballotReminder,
+        queues.ballotClose,
+      ],
+    );
+
+    expect(
+      await refusal(openEntryBallot(app.db, boss, s.davi, archive(s))),
+    ).toBe("not-voter");
+
+    const { rows: after } = await t.db.$client.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pgboss.job WHERE name IN ($1, $2, $3)`,
+      [
+        queues.ballotOpenedNotification,
+        queues.ballotReminder,
+        queues.ballotClose,
+      ],
+    );
+    expect(after[0]!.n).toBe(before[0]!.n);
   });
 });

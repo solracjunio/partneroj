@@ -79,7 +79,7 @@ async function seed(
     })
     .returning();
   const as = (memberId: string) => ({ memberId, partnershipId: p.id });
-  const opened = await openEntryBallot(app.db, as(bruno), {
+  const opened = await openEntryBallot(app.db, boss, as(bruno), {
     entryId: cement!.id,
     reason: "Não foi gasto da obra",
     proposal: { kind: "archive" },

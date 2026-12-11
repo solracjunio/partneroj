@@ -1,7 +1,22 @@
-import { queueOptions, queues, type PushDelivery } from "@partneroj/db";
+import {
+  ballotRemindAt,
+  castVote,
+  closeBallotIfDue,
+  openEntryBallot,
+  queueOptions,
+  queues,
+  type PushDelivery,
+} from "@partneroj/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { deliveryId, fanOut, NOTICE_HOURS } from "./fan-out.js";
+import {
+  deliveryId,
+  fanOut,
+  fanOutBallotClosed,
+  fanOutBallotOpened,
+  fanOutBallotReminder,
+  NOTICE_HOURS,
+} from "./fan-out.js";
 import { entryMessage } from "./message.js";
 import {
   seed,
@@ -154,5 +169,80 @@ describe("deliveryId", () => {
     expect(deliveryId(entry, phone)).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
+  });
+});
+
+describe("ballot fan-out", () => {
+  it("uses distinct deliveryIds across opened, reminder and closed for the same ballot and phone", async () => {
+    const s = await seed(w);
+    const joao = await subscribedPhone(w, s.joao);
+    const maria = await subscribedPhone(w, s.maria);
+    const leo = await subscribedPhone(w, s.leo);
+    const entry = await spend(w, s);
+
+    const opened = await openEntryBallot(
+      w.app.db,
+      w.boss,
+      { memberId: s.maria, partnershipId: s.partnershipId },
+      {
+        entryId: entry.id,
+        reason: "Valor errado",
+        proposal: { kind: "archive" },
+      },
+    );
+
+    // Day 0: opening notice goes to João and Leo (not Maria, who opened it).
+    expect(
+      await fanOutBallotOpened(w.app.db, w.boss, opened.ballotId, new Date()),
+    ).toBe(2);
+
+    // Day 5 (before 24 h window): reminder reports early.
+    const remindAt = ballotRemindAt(opened.closesAt);
+    expect(
+      await fanOutBallotReminder(
+        w.app.db,
+        w.boss,
+        opened.ballotId,
+        new Date(remindAt.getTime() - 1_000),
+      ),
+    ).toEqual({ status: "early", remindAt });
+
+    // Maria votes; Day 6: reminder goes ONLY to João (not Maria, not reader Leo),
+    // and is NOT dropped by NOTICE_HOURS because its anchor is remindAt.
+    await castVote(
+      w.app.db,
+      w.boss,
+      { memberId: s.maria, partnershipId: s.partnershipId },
+      { ballotId: opened.ballotId, vote: "yes" },
+    );
+    expect(
+      await fanOutBallotReminder(
+        w.app.db,
+        w.boss,
+        opened.ballotId,
+        new Date(remindAt.getTime() + 60_000),
+      ),
+    ).toEqual({ status: "queued", count: 1 });
+
+    // Day 7: ballot closes on deadline; result goes to all three (anchored on closedAt).
+    const afterClose = new Date(opened.closesAt.getTime() + 60_000);
+    await closeBallotIfDue(w.app.db, w.boss, opened.ballotId, {
+      now: afterClose,
+    });
+    expect(
+      await fanOutBallotClosed(
+        w.app.db,
+        w.boss,
+        opened.ballotId,
+        new Date(afterClose.getTime() + 60_000),
+      ),
+    ).toBe(3);
+
+    // João received all 3 distinct delivery jobs (opened + reminder + closed).
+    expect(await countDeliveries([joao.subscriptionId])).toBe(3);
+    // Maria received 1 (closed only).
+    expect(await countDeliveries([maria.subscriptionId])).toBe(1);
+    // Leo received 2 (opened + closed).
+    expect(await countDeliveries([leo.subscriptionId])).toBe(2);
   });
 });

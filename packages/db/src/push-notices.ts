@@ -1,15 +1,19 @@
 // What the worker reads to send a push (plan section 4): what an entry
 // says and whom to tell, then where each phone receives.
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { Database } from "./client.js";
+import { ballotRemindAt } from "./jobs.js";
 import {
-  categories,
   activities,
+  ballots,
+  ballotVoters,
+  categories,
   entries,
   members,
   projects,
   pushSubscriptions,
   sessions,
+  votes,
 } from "./schema.js";
 import { liveSession } from "./sessions.js";
 
@@ -116,6 +120,176 @@ export async function roleChangeNotice(db: Database, activityId: string) {
   return {
     createdAt: row.createdAt,
     subscriptionIds: await subscribedPhones(db, row.partnershipId, row.actorId),
+  };
+}
+
+export interface BallotOpenedNotice {
+  ballotId: string;
+  kind: (typeof ballots.$inferSelect)["kind"];
+  proposal: (typeof ballots.$inferSelect)["proposal"];
+  openedByName: string;
+  reason: string;
+  createdAt: Date;
+  closesAt: Date;
+  /** Every other member's live phones in the partnership, readers included. */
+  subscriptionIds: string[];
+}
+
+export async function ballotOpenedNotice(
+  db: Database,
+  ballotId: string,
+): Promise<BallotOpenedNotice | null> {
+  const [row] = await db
+    .select({
+      ballotId: ballots.id,
+      partnershipId: ballots.partnershipId,
+      kind: ballots.kind,
+      proposal: ballots.proposal,
+      openedBy: ballots.openedBy,
+      openedByName: members.name,
+      reason: ballots.reason,
+      openedAt: ballots.openedAt,
+      closesAt: ballots.closesAt,
+    })
+    .from(ballots)
+    .innerJoin(members, eq(members.id, ballots.openedBy))
+    .where(eq(ballots.id, ballotId));
+  if (row === undefined) return null;
+
+  return {
+    ballotId: row.ballotId,
+    kind: row.kind,
+    proposal: row.proposal,
+    openedByName: row.openedByName,
+    reason: row.reason,
+    createdAt: row.openedAt,
+    closesAt: row.closesAt,
+    subscriptionIds: await subscribedPhones(
+      db,
+      row.partnershipId,
+      row.openedBy,
+    ),
+  };
+}
+
+export type BallotReminderNotice =
+  | { status: "early"; remindAt: Date }
+  | {
+      status: "due";
+      ballotId: string;
+      kind: (typeof ballots.$inferSelect)["kind"];
+      proposal: (typeof ballots.$inferSelect)["proposal"];
+      openedByName: string;
+      /** Anchor for the push TTL: closesAt - 24 h (so deadline is closesAt). */
+      createdAt: Date;
+      closesAt: Date;
+      /** Live phones of frozen voters who have not cast a vote yet. */
+      subscriptionIds: string[];
+    };
+
+/**
+ * Reminder notice for a ballot 24 h before its deadline.
+ * Returns null if the ballot does not exist, is already closed, or is already
+ * past closesAt; returns { status: "early", remindAt } if now < remindAt.
+ */
+export async function ballotReminderNotice(
+  db: Database,
+  ballotId: string,
+  now: Date,
+): Promise<BallotReminderNotice | null> {
+  const [row] = await db
+    .select({
+      ballotId: ballots.id,
+      kind: ballots.kind,
+      proposal: ballots.proposal,
+      openedByName: members.name,
+      closesAt: ballots.closesAt,
+      outcome: ballots.outcome,
+    })
+    .from(ballots)
+    .innerJoin(members, eq(members.id, ballots.openedBy))
+    .where(eq(ballots.id, ballotId));
+  if (row === undefined || row.outcome !== null || now >= row.closesAt) {
+    return null;
+  }
+
+  const remindAt = ballotRemindAt(row.closesAt);
+  if (now < remindAt) {
+    return { status: "early", remindAt };
+  }
+
+  const phones = await db
+    .select({ id: pushSubscriptions.id })
+    .from(ballotVoters)
+    .leftJoin(
+      votes,
+      and(
+        eq(votes.ballotId, ballotVoters.ballotId),
+        eq(votes.memberId, ballotVoters.memberId),
+      ),
+    )
+    .innerJoin(sessions, eq(sessions.memberId, ballotVoters.memberId))
+    .innerJoin(pushSubscriptions, eq(pushSubscriptions.sessionId, sessions.id))
+    .where(
+      and(
+        eq(ballotVoters.ballotId, ballotId),
+        isNull(votes.memberId),
+        liveSession(),
+      ),
+    )
+    .orderBy(asc(pushSubscriptions.id));
+
+  return {
+    status: "due",
+    ballotId: row.ballotId,
+    kind: row.kind,
+    proposal: row.proposal,
+    openedByName: row.openedByName,
+    createdAt: remindAt,
+    closesAt: row.closesAt,
+    subscriptionIds: phones.map((p) => p.id),
+  };
+}
+
+export interface BallotClosedNotice {
+  ballotId: string;
+  kind: (typeof ballots.$inferSelect)["kind"];
+  proposal: (typeof ballots.$inferSelect)["proposal"];
+  outcome: NonNullable<(typeof ballots.$inferSelect)["outcome"]>;
+  outcomeReason: string | null;
+  createdAt: Date;
+  /** Every member's live phones in the partnership (including opener and readers). */
+  subscriptionIds: string[];
+}
+
+export async function ballotClosedNotice(
+  db: Database,
+  ballotId: string,
+): Promise<BallotClosedNotice | null> {
+  const [row] = await db
+    .select({
+      ballotId: ballots.id,
+      partnershipId: ballots.partnershipId,
+      kind: ballots.kind,
+      proposal: ballots.proposal,
+      outcome: ballots.outcome,
+      outcomeReason: ballots.outcomeReason,
+      closedAt: ballots.closedAt,
+    })
+    .from(ballots)
+    .where(eq(ballots.id, ballotId));
+  if (row === undefined || row.outcome === null || row.closedAt === null) {
+    return null;
+  }
+
+  return {
+    ballotId: row.ballotId,
+    kind: row.kind,
+    proposal: row.proposal,
+    outcome: row.outcome,
+    outcomeReason: row.outcomeReason,
+    createdAt: row.closedAt,
+    subscriptionIds: await subscribedPhones(db, row.partnershipId),
   };
 }
 
