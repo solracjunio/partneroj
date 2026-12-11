@@ -33,6 +33,7 @@ const expense: EntryNotice = {
   category: "Material",
   description: "cimento e areia",
   authorName: "João",
+  partnerName: null,
   reversalOf: null,
   reversalReason: null,
   createdAt: new Date("2027-01-12T12:00:00Z"),
@@ -40,6 +41,23 @@ const expense: EntryNotice = {
 };
 
 describe("entryMessage", () => {
+  it("says a contribution or a withdrawal, naming the partner when it is another's", () => {
+    const base = { ...expense, category: null, description: null };
+    expect(entryMessage({ ...base, type: "contribution" }).title).toBe(
+      "João registrou um aporte de R$ 1.200,00.",
+    );
+    expect(
+      entryMessage({ ...base, type: "contribution", partnerName: "Maria" })
+        .title,
+    ).toBe("João registrou um aporte de R$ 1.200,00 em nome de Maria.");
+    expect(entryMessage({ ...base, type: "withdrawal" }).title).toBe(
+      "João registrou uma retirada de R$ 1.200,00.",
+    );
+    expect(
+      entryMessage({ ...base, type: "withdrawal", partnerName: "Maria" }).title,
+    ).toBe("João registrou uma retirada de R$ 1.200,00 para Maria.");
+  });
+
   it("says who spent how much and where, as the feed does", () => {
     expect(entryMessage(expense)).toEqual({
       title: "João fez um gasto de R$ 1.200,00 em Material.",
@@ -62,7 +80,7 @@ describe("entryMessage", () => {
   });
 
   it("says registrou for an entry that is not an expense", () => {
-    expect(entryMessage({ ...expense, type: "contribution" }).title).toBe(
+    expect(entryMessage({ ...expense, type: "income" }).title).toBe(
       "João registrou R$ 1.200,00 em Material.",
     );
   });

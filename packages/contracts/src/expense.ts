@@ -28,6 +28,24 @@ export const newExpense = z.object({
 export type NewExpense = z.infer<typeof newExpense>;
 
 /**
+ * A contribution (partner to account) or a withdrawal (account to partner),
+ * plan section 3. Unlike an expense, the partner is a field: anyone who may
+ * record can do it for another partner, who must have a weight in the
+ * project. The author is still the session.
+ */
+export const newAccountEntry = z.object({
+  projectId: z.uuid(),
+  accountId: z.uuid(),
+  memberId: z.uuid(),
+  amountCents,
+  /** When the money moved, as YYYY-MM-DD. */
+  occurredOn: z.iso.date(),
+  description: z.string().trim().max(200).optional(),
+});
+
+export type NewAccountEntry = z.infer<typeof newAccountEntry>;
+
+/**
  * The header with the phone's key for one draft: a save sent again with
  * the same key returns the expense already recorded instead of a second.
  * Optional, so a phone still on an older app keeps working.

@@ -20,7 +20,7 @@ Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidad
 - [x] **3. `api`: abrir, listar, detalhar e votar.** A leitura de uma votação vencida a encerra antes de responder. Cada rota ganha um caso em `apps/api/src/isolation.test.ts` e entra no OpenAPI. (#164)
 - [x] **4. `worker`: job de encerramento, lembrete de 24 h e avisos** (abertura, lembrete só para quem não votou, resultado). (#166)
 - [x] **5. `web`: "Discordo deste lançamento"** (arquivar ou corrigir, com motivo) e tela de votações com "Concordo" e "Não concordo". (#168, #169)
-- [ ] **6. `db` + `api`: aporte e retirada.**
+- [x] **6. `db` + `api`: aporte e retirada.** `recordAccountEntry` e as rotas `POST /entries/contributions` e `/entries/withdrawals`, com o aviso nomeando o sócio. (#171)
 - [ ] **7. `db` + `api`: receita, aporte em bens, transferência e reembolso.**
 - [ ] **8. `api`: fechar período**, recusado se houver votação aberta sobre um lançamento dele ou uma correção proposta para ele. Votações já vencidas são encerradas antes.
 - [ ] **9. `db` + `api`: anúncio do acerto** (7 dias antes; depois dele não se abre votação, e o acerto é gerado quando as abertas terminarem) e conferência de `relatorios/saldos`.
@@ -72,3 +72,4 @@ Casos de teste obrigatórios: votação empatada, com abstenções, autoestorno 
 ## Mudanças no desenho
 
 - **11/12:** no item 5 a tela só **corrige despesa paga do bolso de um sócio**; os outros tipos de lançamento podem ser arquivados, e o formulário de correção deles vem com as telas do bloco 5. A tela do lançamento ganhou `canContest` e `openBallotId` (o servidor decide, como `canReverse`), e a leitura do lançamento encerra antes a votação vencida.
+- **11/12:** no item 6, aporte e retirada **não checam período fechado nem acerto anunciado**, como o gasto e o estorno também não checam hoje. As duas checagens entram nos itens 8 e 9, que devem cobrir os quatro caminhos (gasto, estorno, aporte e retirada). Aporte e retirada aceitam qualquer sócio com peso no projeto (inclusive um leitor que tenha peso), registrados por quem vota.

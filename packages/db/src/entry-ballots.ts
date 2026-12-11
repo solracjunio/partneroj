@@ -245,7 +245,7 @@ async function assertVoter(tx: Transaction, actor: Actor): Promise<void> {
  * another partnership has none), each account and the category belong to
  * the partnership. The foreign keys only say they exist.
  */
-async function assertPartiesOf(
+export async function assertPartiesOf(
   tx: Transaction,
   actor: Actor,
   projectId: string,

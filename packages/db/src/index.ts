@@ -67,6 +67,12 @@ export {
   type VoteRefusal,
 } from "./ballot-votes.js";
 export {
+  AccountEntryRefused,
+  recordAccountEntry,
+  type AccountEntry,
+  type AccountEntryRefusal,
+} from "./account-entries.js";
+export {
   EntryBallotRefused,
   openEntryBallot,
   type EntryBallotProposal,

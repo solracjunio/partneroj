@@ -59,6 +59,8 @@ interface Side {
   adminId: string;
   /** A partner, for the admin's actions on a member. */
   partnerId: string;
+  /** The other admin: has a weight in the project, as the admin does. */
+  otherId: string;
   projectId: string;
   categoryId: string;
   accountId: string;
@@ -115,6 +117,18 @@ const expense = (
   categoryId: side.categoryId,
   occurredOn: "2027-01-12",
   description,
+});
+
+const accountEntry = (side: {
+  projectId: string;
+  accountId: string;
+  memberId: string;
+}) => ({
+  projectId: side.projectId,
+  accountId: side.accountId,
+  memberId: side.memberId,
+  amountCents: "1000",
+  occurredOn: "2027-01-12",
 });
 
 async function rows(query: ReturnType<typeof sql>): Promise<string[]> {
@@ -238,11 +252,25 @@ async function seed(mark: string): Promise<Side> {
     sql`select id as value from audit_log where partnership_id = ${partnershipId} order by id desc limit 1`,
   );
 
+  // Money in the account, so the owner's withdrawal below is accepted.
+  await http()
+    .post("/entries/contributions")
+    .set("Cookie", cookie)
+    .send(
+      accountEntry({
+        projectId: ids.projectId,
+        accountId: account.id,
+        memberId: adminId,
+      }),
+    )
+    .expect(201);
+
   return {
     cookie,
     partnershipId,
     adminId,
     partnerId,
+    otherId,
     ...ids,
     accountId: account.id,
     entryId,
@@ -519,6 +547,108 @@ const withIds: Record<string, Attack> = {
         .set("Cookie", as.cookie)
         .send({ ...expense(as, "tijolo"), categoryId: id }),
     theirs: () => a.categoryId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/contributions (projectId)": {
+    send: (as, id) =>
+      http()
+        .post("/entries/contributions")
+        .set("Cookie", as.cookie)
+        .send({
+          ...accountEntry({
+            projectId: as.projectId,
+            accountId: as.accountId,
+            memberId: as.adminId,
+          }),
+          projectId: id,
+        }),
+    theirs: () => a.projectId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/contributions (accountId)": {
+    send: (as, id) =>
+      http()
+        .post("/entries/contributions")
+        .set("Cookie", as.cookie)
+        .send({
+          ...accountEntry({
+            projectId: as.projectId,
+            accountId: as.accountId,
+            memberId: as.adminId,
+          }),
+          accountId: id,
+        }),
+    theirs: () => a.accountId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/contributions (memberId)": {
+    send: (as, id) =>
+      http()
+        .post("/entries/contributions")
+        .set("Cookie", as.cookie)
+        .send({
+          ...accountEntry({
+            projectId: as.projectId,
+            accountId: as.accountId,
+            memberId: as.adminId,
+          }),
+          memberId: id,
+        }),
+    theirs: () => a.otherId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/withdrawals (projectId)": {
+    send: (as, id) =>
+      http()
+        .post("/entries/withdrawals")
+        .set("Cookie", as.cookie)
+        .send({
+          ...accountEntry({
+            projectId: as.projectId,
+            accountId: as.accountId,
+            memberId: as.adminId,
+          }),
+          projectId: id,
+        }),
+    theirs: () => a.projectId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/withdrawals (accountId)": {
+    send: (as, id) =>
+      http()
+        .post("/entries/withdrawals")
+        .set("Cookie", as.cookie)
+        .send({
+          ...accountEntry({
+            projectId: as.projectId,
+            accountId: as.accountId,
+            memberId: as.adminId,
+          }),
+          accountId: id,
+        }),
+    theirs: () => a.accountId,
+    answer: 422,
+    owner: 201,
+  },
+  "POST /entries/withdrawals (memberId)": {
+    send: (as, id) =>
+      http()
+        .post("/entries/withdrawals")
+        .set("Cookie", as.cookie)
+        .send({
+          ...accountEntry({
+            projectId: as.projectId,
+            accountId: as.accountId,
+            memberId: as.adminId,
+          }),
+          memberId: id,
+        }),
+    theirs: () => a.otherId,
     answer: 422,
     owner: 201,
   },
