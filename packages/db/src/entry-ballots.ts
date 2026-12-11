@@ -362,9 +362,14 @@ async function record(
 
   let proposedEntry: typeof ballotProposedEntries.$inferSelect | undefined;
   if (request.proposal.kind === "correct") {
+    const trimmed = request.proposal.entry.description?.trim() ?? "";
     const [inserted] = await tx
       .insert(ballotProposedEntries)
-      .values({ ...request.proposal.entry, ballotId: ballot!.id })
+      .values({
+        ...request.proposal.entry,
+        description: trimmed === "" ? null : trimmed,
+        ballotId: ballot!.id,
+      })
       .returning();
     proposedEntry = inserted;
   }

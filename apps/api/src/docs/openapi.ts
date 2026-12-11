@@ -20,6 +20,7 @@ import {
 
 import { SESSION_COOKIE } from "../auth/cookies.js";
 import { accessRoutes } from "./openapi-access.js";
+import { ballotRoutes } from "./openapi-ballots.js";
 import {
   badBody,
   choiceRoutes,
@@ -73,6 +74,7 @@ export function openApiDocument(): OpenApiDocument {
         },
       },
       ...accessRoutes(),
+      ...ballotRoutes(),
       "/projects/current": {
         get: {
           summary: "The project to record into",

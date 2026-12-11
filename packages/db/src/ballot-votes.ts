@@ -5,9 +5,13 @@
 // entry the author reversed is closed, even before block 4's job records
 // it.
 import { tallyBallot } from "@partneroj/domain";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, lte } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
-import { closeBallotIfDueIn, loadBallot } from "./ballot-closing.js";
+import {
+  closeBallotIfDue,
+  closeBallotIfDueIn,
+  loadBallot,
+} from "./ballot-closing.js";
 import type { Database } from "./client.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isForeignKeyViolation, isUniqueViolation } from "./pg-errors.js";
@@ -38,6 +42,23 @@ export async function castVote(
   actor: { memberId: string; partnershipId: string },
   request: { ballotId: string; vote: "yes" | "no" },
 ): Promise<void> {
+  // Close an already-expired ballot in its own transaction first so that when
+  // the vote is refused with ballot-closed, the closing is not rolled back.
+  const [due] = await db
+    .select({ id: ballots.id })
+    .from(ballots)
+    .where(
+      and(
+        eq(ballots.id, request.ballotId),
+        eq(ballots.partnershipId, actor.partnershipId),
+        isNull(ballots.outcome),
+        lte(ballots.closesAt, new Date()),
+      ),
+    );
+  if (due !== undefined) {
+    await closeBallotIfDue(db, boss, due.id);
+  }
+
   try {
     await db.transaction(async (tx) => {
       // First, so a vote and the closing of its ballot never overlap.
@@ -82,6 +103,12 @@ export async function castVote(
       await closeBallotIfDueIn(tx, boss, request.ballotId, now);
     });
   } catch (error) {
+    if (error instanceof VoteRefused && error.reason === "ballot-closed") {
+      // If the ballot crossed its deadline between the pre-check and the
+      // transaction, persist its closing outside the rolled-back tx.
+      await closeBallotIfDue(db, boss, request.ballotId);
+      throw error;
+    }
     if (isUniqueViolation(error)) throw new VoteRefused("already-voted");
     if (isForeignKeyViolation(error)) throw new VoteRefused("not-voter");
     throw error;

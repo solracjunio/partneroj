@@ -9,6 +9,31 @@ export {
 } from "./audit.js";
 export type { PartnerBalance, ProjectBalances } from "./balances.js";
 export {
+  BALLOTS_PAGE_SIZE,
+  ballotsQuery,
+  castVoteBody,
+  openEntryBallotBody,
+  proposedEntry,
+  type BallotDetails,
+  type BallotElector,
+  type BallotEntrySummary,
+  type BallotKind,
+  type BallotOutcome,
+  type BallotOutcomeReason,
+  type BallotProposalKind,
+  type BallotProposedEntryDetails,
+  type BallotRule,
+  type BallotsQuery,
+  type BallotsResponse,
+  type BallotSummary,
+  type BallotTally,
+  type BallotVoteChoice,
+  type CastVoteBody,
+  type OpenEntryBallotBody,
+  type OpenedBallot,
+  type ProposedEntry,
+} from "./ballots.js";
+export {
   choiceChange,
   choiceListQuery,
   choiceName,
