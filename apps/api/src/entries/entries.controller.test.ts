@@ -300,6 +300,120 @@ describe("POST /entries/expenses", () => {
   });
 });
 
+describe("POST /entries/contributions and /entries/withdrawals", () => {
+  async function ready() {
+    const s = await seed();
+    const joao = await signIn(s.joao);
+    const bank = await createChoice(
+      conn.db,
+      { memberId: s.joao, partnershipId: s.partnershipId },
+      "account",
+      "Banco",
+    );
+    const entry = (memberId: string, amountCents = "10000") => ({
+      projectId: s.projectId,
+      accountId: bank.id,
+      memberId,
+      amountCents,
+      occurredOn: "2027-01-12",
+    });
+    return { s, joao, entry };
+  }
+
+  it("records a contribution, then a withdrawal the account covers", async () => {
+    const { s, joao, entry } = await ready();
+    const put = await http()
+      .post("/entries/contributions")
+      .set("Cookie", joao)
+      .send(entry(s.joao))
+      .expect(201);
+    expect(put.body).toMatchObject({ amountCents: "10000" });
+    await http()
+      .post("/entries/withdrawals")
+      .set("Cookie", joao)
+      .send(entry(s.joao, "4000"))
+      .expect(201);
+  });
+
+  it("answers 422 for a withdrawal the account does not cover", async () => {
+    const { s, joao, entry } = await ready();
+    const response = await http()
+      .post("/entries/withdrawals")
+      .set("Cookie", joao)
+      .send(entry(s.joao, "1"))
+      .expect(422);
+    expect((response.body as { message: string }).message).toBe(
+      "account-overdrawn",
+    );
+  });
+
+  it("lets a partner record for another, but not for a member without weight", async () => {
+    const { s, joao, entry } = await ready();
+    await http()
+      .post("/entries/contributions")
+      .set("Cookie", joao)
+      .send(entry(s.maria))
+      .expect(201);
+    const response = await http()
+      .post("/entries/contributions")
+      .set("Cookie", joao)
+      .send(entry(s.leo))
+      .expect(422);
+    expect((response.body as { message: string }).message).toBe(
+      "member-without-weight",
+    );
+  });
+
+  it("refuses a reader", async () => {
+    const { s, entry } = await ready();
+    const leo = await signIn(s.leo);
+    for (const route of ["contributions", "withdrawals"]) {
+      await http()
+        .post(`/entries/${route}`)
+        .set("Cookie", leo)
+        .send(entry(s.joao))
+        .expect(403);
+    }
+  });
+
+  it("returns the same entry for the same key, and 409 for a different one", async () => {
+    const { s, joao, entry } = await ready();
+    const key = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a09";
+    const first = await http()
+      .post("/entries/contributions")
+      .set("Cookie", joao)
+      .set("Idempotency-Key", key)
+      .send(entry(s.joao))
+      .expect(201);
+    const again = await http()
+      .post("/entries/contributions")
+      .set("Cookie", joao)
+      .set("Idempotency-Key", key)
+      .send(entry(s.joao))
+      .expect(201);
+    expect((again.body as { id: string }).id).toBe(
+      (first.body as { id: string }).id,
+    );
+    await http()
+      .post("/entries/contributions")
+      .set("Cookie", joao)
+      .set("Idempotency-Key", key)
+      .send(entry(s.joao, "99"))
+      .expect(409);
+    await http()
+      .post("/entries/contributions")
+      .set("Cookie", joao)
+      .set("Idempotency-Key", "not-a-uuid")
+      .send(entry(s.joao))
+      .expect(400);
+  });
+
+  it("answers 401 without a cookie", async () => {
+    await http().post("/entries/contributions").send({}).expect(401);
+    await http().post("/entries/withdrawals").send({}).expect(401);
+  });
+});
+
 describe("POST /entries/:entryId/reverse", () => {
   /** João records the expense; returns its id and his cookie. */
   async function recorded() {

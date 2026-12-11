@@ -25,6 +25,11 @@ export interface EntryNotice {
   category: string | null;
   description: string | null;
   authorName: string;
+  /**
+   * On a contribution or withdrawal: the partner it is for, when not the
+   * author who recorded it; null otherwise.
+   */
+  partnerName: string | null;
   /** On a reversal, the entry it undoes, and why. */
   reversalOf: string | null;
   reversalReason: string | null;
@@ -54,6 +59,8 @@ export async function entryNotice(
       reversalOf: entries.reversalOf,
       reversalReason: entries.reversalReason,
       createdAt: entries.createdAt,
+      fromMemberId: entries.fromMemberId,
+      toMemberId: entries.toMemberId,
     })
     .from(entries)
     .innerJoin(projects, eq(projects.id, entries.projectId))
@@ -62,6 +69,22 @@ export async function entryNotice(
     .where(eq(entries.id, entryId));
   if (row === undefined) return null;
 
+  // Whose money a contribution or withdrawal is, when not the author's.
+  const partnerId =
+    row.type === "contribution"
+      ? row.fromMemberId
+      : row.type === "withdrawal"
+        ? row.toMemberId
+        : null;
+  let partnerName: string | null = null;
+  if (partnerId !== null && partnerId !== row.authorId) {
+    const [partner] = await db
+      .select({ name: members.name })
+      .from(members)
+      .where(eq(members.id, partnerId));
+    partnerName = partner?.name ?? null;
+  }
+
   return {
     entryId: row.entryId,
     type: row.type,
@@ -69,6 +92,7 @@ export async function entryNotice(
     category: row.category,
     description: row.description,
     authorName: row.authorName,
+    partnerName,
     reversalOf: row.reversalOf,
     reversalReason: row.reversalReason,
     createdAt: row.createdAt,

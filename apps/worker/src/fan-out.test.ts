@@ -79,6 +79,7 @@ describe("fanOut", () => {
         category: "Material",
         description: "cimento e areia",
         authorName: "João",
+        partnerName: null,
         reversalOf: null,
         reversalReason: null,
         createdAt: entry.createdAt,

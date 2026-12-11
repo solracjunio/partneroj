@@ -13,6 +13,7 @@ import {
   idempotencyKey,
   idempotencyKeyHeader,
   markRead,
+  newAccountEntry,
   newExpense,
   pushSubscription,
   reverseEntryBody,
@@ -130,6 +131,66 @@ export function openApiDocument(): OpenApiDocument {
             "422": {
               description:
                 "`project-not-found`, `category-not-found` (another partnership's, or archived).",
+            },
+          },
+        },
+      },
+      "/entries/contributions": {
+        post: {
+          summary: "Record a contribution",
+          description: `A partner puts money into a partnership account. The author is whoever is signed in; the partner may be someone else, with a weight in the project. Sent again with the same \`${idempotencyKeyHeader}\`, it returns the entry already recorded.`,
+          tags: ["Entries"],
+          parameters: [
+            {
+              name: idempotencyKeyHeader,
+              in: "header",
+              description: "The phone's key for this draft.",
+              schema: schema(idempotencyKey),
+            },
+          ],
+          requestBody: json(newAccountEntry),
+          responses: {
+            "201": { description: "`id`, `amountCents`, `occurredOn`." },
+            ...badBody,
+            ...unauthorized,
+            "403": { description: "A reader." },
+            "409": {
+              description:
+                "`key-reused`: the key came with a different entry.",
+            },
+            "422": {
+              description:
+                "`project-not-found`, `account-not-found` (another partnership's, or archived), `member-without-weight`.",
+            },
+          },
+        },
+      },
+      "/entries/withdrawals": {
+        post: {
+          summary: "Record a withdrawal",
+          description: `A partner takes money out of a partnership account, while it stays at zero or more. The author is whoever is signed in; the partner may be someone else. Sent again with the same \`${idempotencyKeyHeader}\`, it returns the entry already recorded.`,
+          tags: ["Entries"],
+          parameters: [
+            {
+              name: idempotencyKeyHeader,
+              in: "header",
+              description: "The phone's key for this draft.",
+              schema: schema(idempotencyKey),
+            },
+          ],
+          requestBody: json(newAccountEntry),
+          responses: {
+            "201": { description: "`id`, `amountCents`, `occurredOn`." },
+            ...badBody,
+            ...unauthorized,
+            "403": { description: "A reader." },
+            "409": {
+              description:
+                "`key-reused`: the key came with a different entry.",
+            },
+            "422": {
+              description:
+                "`project-not-found`, `account-not-found` (another partnership's, or archived), `member-without-weight`, `account-overdrawn`.",
             },
           },
         },

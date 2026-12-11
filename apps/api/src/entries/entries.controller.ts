@@ -19,6 +19,8 @@ import {
   type EntryDetails,
   idempotencyKey,
   newExpense,
+  type NewAccountEntry,
+  newAccountEntry,
   type NewExpense,
   type RecordedExpense,
   type RecordedReversal,
@@ -26,12 +28,14 @@ import {
   type ReverseEntryBody,
 } from "@partneroj/contracts";
 import {
+  AccountEntryRefused,
   closeDueBallotForEntry,
   currentProject,
   type Database,
   findEntryDetails,
   ExpenseRefused,
   type PgBoss,
+  recordAccountEntry,
   recordExpense,
   ReversalRefused,
   reverseEntry,
@@ -167,6 +171,72 @@ export class EntriesController {
       if (error.reason === "key-reused") {
         throw new ConflictException(error.reason);
       }
+      throw new UnprocessableEntityException(error.reason);
+    }
+  }
+
+  /**
+   * "Aporte": a partner puts money into a partnership account. The author
+   * is the session; the partner is in the body and may be someone else.
+   */
+  @Post("entries/contributions")
+  contribute(
+    @CurrentMember() member: SessionMember,
+    @Body(new ZodBody(newAccountEntry)) body: NewAccountEntry,
+    @Headers("idempotency-key") key: string | undefined,
+  ): Promise<RecordedExpense> {
+    return this.recordOnAccount("contribution", member, body, key);
+  }
+
+  /** "Retirada": a partner takes money out of an account, if it is covered. */
+  @Post("entries/withdrawals")
+  withdraw(
+    @CurrentMember() member: SessionMember,
+    @Body(new ZodBody(newAccountEntry)) body: NewAccountEntry,
+    @Headers("idempotency-key") key: string | undefined,
+  ): Promise<RecordedExpense> {
+    return this.recordOnAccount("withdrawal", member, body, key);
+  }
+
+  private async recordOnAccount(
+    type: "contribution" | "withdrawal",
+    member: SessionMember,
+    body: NewAccountEntry,
+    key: string | undefined,
+  ): Promise<RecordedExpense> {
+    // Plan section 2: a reader only follows.
+    if (member.role === "reader") throw new ForbiddenException();
+    if (key !== undefined && !idempotencyKey.safeParse(key).success) {
+      throw new BadRequestException("invalid_idempotency_key");
+    }
+    try {
+      const row = await recordAccountEntry(
+        this.db,
+        this.boss,
+        { memberId: member.memberId, partnershipId: member.partnershipId },
+        {
+          type,
+          projectId: body.projectId,
+          accountId: body.accountId,
+          memberId: body.memberId,
+          amount: BigInt(body.amountCents),
+          occurredOn: body.occurredOn,
+          description: body.description,
+          idempotencyKey: key,
+        },
+      );
+      return {
+        id: row.id,
+        amountCents: row.amount.toString(),
+        occurredOn: row.occurredOn,
+      };
+    } catch (error) {
+      if (!(error instanceof AccountEntryRefused)) throw error;
+      if (error.reason === "key-reused") {
+        throw new ConflictException(error.reason);
+      }
+      // Another partnership's project, account or member looks the same as
+      // one that doesn't exist; so does a partner with no weight.
       throw new UnprocessableEntityException(error.reason);
     }
   }

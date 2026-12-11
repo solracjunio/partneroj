@@ -52,10 +52,7 @@ export function entryMessage(notice: EntryNotice): PushMessage {
     };
   }
 
-  const what =
-    notice.type === "expense"
-      ? `fez um gasto de ${amount}${where}`
-      : `registrou ${amount}${where}`;
+  const what = describeNew(notice, amount, where);
   return {
     title: `${who} ${what}.`,
     body:
@@ -65,6 +62,25 @@ export function entryMessage(notice: EntryNotice): PushMessage {
     tag: notice.entryId,
     url: `/lancamento/${notice.entryId}`,
   };
+}
+
+/** "fez um gasto de …", "registrou um aporte de … de Maria", and so on. */
+function describeNew(
+  notice: EntryNotice,
+  amount: string,
+  where: string,
+): string {
+  const partner = notice.partnerName;
+  switch (notice.type) {
+    case "expense":
+      return `fez um gasto de ${amount}${where}`;
+    case "contribution":
+      return `registrou um aporte de ${amount}${partner === null ? "" : ` em nome de ${partner}`}`;
+    case "withdrawal":
+      return `registrou uma retirada de ${amount}${partner === null ? "" : ` para ${partner}`}`;
+    default:
+      return `registrou ${amount}${where}`;
+  }
 }
 
 export function ballotOpenedMessage(notice: BallotOpenedNotice): PushMessage {
