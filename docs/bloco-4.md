@@ -24,7 +24,7 @@ Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidad
 - [x] **7. `db` + `api`: receita, aporte em bens, transferência e reembolso.** (#173)
 - [x] **8. `api`: fechar período**, recusado se houver votação aberta sobre um lançamento dele ou uma correção proposta para ele. Votações já vencidas são encerradas antes.
 - [x] **9. `db` + `api`: anúncio do acerto** (7 dias antes; depois dele não se abre votação, e o acerto é gerado quando as abertas terminarem) e conferência de `relatorios/saldos`.
-- [x] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`). Como a votação pode tornar leitor quem votava, `changeRole` e a aplicação do resultado pegam a trava da sociedade, depois as dos administradores. [Roteiro de teste manual](teste-manual-bloco-4-item-10.md).
+- [x] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`). Como a votação pode tornar leitor quem votava, `changeRole` e a aplicação do resultado pegam a trava da sociedade, depois as dos administradores. [Roteiro de teste manual](teste-manual-bloco-4-item-10.md). (#178)
 
 ## Decisões técnicas
 
