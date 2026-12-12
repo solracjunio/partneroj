@@ -18,11 +18,12 @@ import { recordEntryIn, type Entry } from "./record-entry.js";
 import { loadLedger } from "./ledger.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
+import { isAccrualClosed } from "./project-periods.js";
 import { ballots, entries, projects } from "./schema.js";
 
 /** Why a reversal was refused; the API turns each into a response. */
 export type ReversalRefusal =
-  ReversalErrorCode | "not-author" | "account-archived";
+  ReversalErrorCode | "not-author" | "account-archived" | "period-closed";
 
 export class ReversalRefused extends Error {
   constructor(readonly reason: ReversalRefusal) {
@@ -117,6 +118,9 @@ async function reverseIn(
   const original = found.entry;
   if (original.authorId !== actor.memberId) {
     throw new ReversalRefused("not-author");
+  }
+  if (await isAccrualClosed(tx, original.projectId, original.accrualOn)) {
+    throw new ReversalRefused("period-closed");
   }
 
   // A category may be archived: the reversal carries the original's to

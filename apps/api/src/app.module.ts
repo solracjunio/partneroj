@@ -12,6 +12,7 @@ import { FeedModule } from "./feed/feed.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { JobsModule } from "./jobs/jobs.module.js";
 import { NotificationsModule } from "./notifications/notifications.module.js";
+import { PeriodsModule } from "./periods/periods.module.js";
 import { ReceiptsModule } from "./receipts/receipts.module.js";
 
 @Module({
@@ -27,6 +28,7 @@ import { ReceiptsModule } from "./receipts/receipts.module.js";
     EntriesModule,
     FeedModule,
     NotificationsModule,
+    PeriodsModule,
     ReceiptsModule,
   ],
   controllers: [HealthController],

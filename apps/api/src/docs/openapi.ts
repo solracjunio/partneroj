@@ -78,7 +78,8 @@ function recordMovement(
         ...unauthorized,
         "403": { description: "A reader." },
         "409": {
-          description: "`key-reused`: the key came with a different entry.",
+          description:
+            "`key-reused` (the key came with a different entry) or `period-closed`.",
         },
         "422": { description: `\`project-not-found\`, ${refusals}.` },
       },
@@ -115,6 +116,22 @@ export function openApiDocument(): OpenApiDocument {
       },
       ...accessRoutes(),
       ...ballotRoutes(),
+      "/periods/{periodId}/close": {
+        post: {
+          summary: "Close an accrual period",
+          description:
+            "An admin closes an existing period of an ongoing project. Due ballots affecting the period are resolved first, even if another ballot still blocks closing. A correction affects the period if either the original or proposed accrual date falls within it.",
+          tags: ["Periods"],
+          parameters: [id("periodId", "An accrual period of the partnership.")],
+          responses: {
+            "204": { description: "Period closed." },
+            ...unauthorized,
+            "403": { description: "Not an admin." },
+            "404": { description: "`period-not-found`." },
+            "409": { description: "`ballot-open` or `period-closed`." },
+          },
+        },
+      },
       "/projects/current": {
         get: {
           summary: "The project to record into",
@@ -165,7 +182,7 @@ export function openApiDocument(): OpenApiDocument {
             "403": { description: "A reader; or `payer-without-weight`." },
             "409": {
               description:
-                "`key-reused`: the key came with a different expense.",
+                "`key-reused` (the key came with a different expense) or `period-closed`.",
             },
             "422": {
               description:
@@ -244,7 +261,7 @@ export function openApiDocument(): OpenApiDocument {
             "404": { description: "`entry-not-found`." },
             "409": {
               description:
-                "`already-reversed`, `reversal-of-reversal`, `corrected-by-ballot`, or `account-archived` (restore the account first).",
+                "`already-reversed`, `reversal-of-reversal`, `corrected-by-ballot`, `period-closed`, or `account-archived` (restore the account first).",
             },
             "422": { description: "`reason-required`, `account-overdrawn`." },
           },

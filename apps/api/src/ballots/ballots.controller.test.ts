@@ -6,6 +6,7 @@ import { ThrottlerGuard } from "@nestjs/throttler";
 import type { BallotDetails, BallotsResponse } from "@partneroj/contracts";
 import {
   addCategories,
+  auditLog,
   ballots,
   ballotVoters,
   categories,
@@ -15,6 +16,8 @@ import {
   createProject,
   installJobQueue,
   members,
+  partnerships,
+  periods,
   type PgBoss,
   startJobQueue,
 } from "@partneroj/db";
@@ -23,6 +26,7 @@ import {
   connectAsApp,
   startTestDatabase,
   type TestDatabase,
+  waitForALockWait,
 } from "@partneroj/db/testing";
 import { eq } from "drizzle-orm";
 import request from "supertest";
@@ -79,7 +83,10 @@ async function signIn(memberId: string): Promise<string> {
   return cookieOf(response.headers["set-cookie"]);
 }
 
-async function seed(name = "Obra Votação") {
+async function seed(
+  name = "Obra Votação",
+  kind: "construction" | "ongoing" = "construction",
+) {
   const p = await createPartnership(conn.db, {
     name,
     members: [
@@ -100,7 +107,7 @@ async function seed(name = "Obra Votação") {
   const project = await createProject(conn.db, {
     partnershipId: p.id,
     name: "Casa",
-    kind: "construction",
+    kind,
     startsOn: "2027-01-11",
     weights: [
       { memberId: joao, weight: 1 },
@@ -128,7 +135,11 @@ async function seed(name = "Obra Votação") {
   const mariaCookie = await signIn(maria);
   const leoCookie = await signIn(leo);
 
-  const recordExpense = async (description: string, amountCents = "25000") => {
+  const recordExpense = async (
+    description: string,
+    amountCents = "25000",
+    occurredOn = "2027-01-12",
+  ) => {
     const res = await http()
       .post("/entries/expenses")
       .set("Cookie", joaoCookie)
@@ -136,7 +147,7 @@ async function seed(name = "Obra Votação") {
         projectId: project.id,
         amountCents,
         categoryId: cat!.id,
-        occurredOn: "2027-01-12",
+        occurredOn,
         description,
       })
       .expect(201);
@@ -158,6 +169,252 @@ async function seed(name = "Obra Votação") {
     recordExpense,
   };
 }
+
+describe("period closing", () => {
+  it("checks a pocket expense against the period state committed while it waited", async () => {
+    const s = await seed("Gasto concorrente", "ongoing");
+    const [period] = await t.db
+      .insert(periods)
+      .values({
+        projectId: s.projectId,
+        startsOn: "2027-01-12",
+        endsOn: "2027-01-31",
+      })
+      .returning();
+    let pending: Promise<request.Response> | undefined;
+    try {
+      await t.db.transaction(async (tx) => {
+        await tx
+          .select({ id: partnerships.id })
+          .from(partnerships)
+          .where(eq(partnerships.id, s.partnershipId))
+          .for("no key update");
+        await tx
+          .update(periods)
+          .set({ closedBy: s.joao, closedAt: new Date() })
+          .where(eq(periods.id, period!.id));
+        pending = http()
+          .post("/entries/expenses")
+          .set("Cookie", s.joaoCookie)
+          .send({
+            projectId: s.projectId,
+            amountCents: "25000",
+            categoryId: s.categoryId,
+            occurredOn: "2027-01-12",
+          })
+          .then((response) => response);
+        await waitForALockWait(t);
+      });
+      const response = await pending;
+      expect(response?.status).toBe(409);
+      expect(response?.body).toMatchObject({ message: "period-closed" });
+    } finally {
+      await pending;
+    }
+  }, 15_000);
+
+  it("persists an expired archive while an open correction into the period still blocks closing", async () => {
+    const s = await seed("Votações no Período", "ongoing");
+    const [period] = await t.db
+      .insert(periods)
+      .values({
+        projectId: s.projectId,
+        startsOn: "2027-01-13",
+        endsOn: "2027-02-01",
+      })
+      .returning();
+    const archivedEntry = await s.recordExpense(
+      "Vencida",
+      "25000",
+      "2027-02-01",
+    );
+    const correctedEntry = await s.recordExpense("Fora do período");
+    const past = new Date(Date.now() - 86_400_000);
+    const [expired] = await t.db
+      .insert(ballots)
+      .values({
+        partnershipId: s.partnershipId,
+        kind: "entry",
+        entryId: archivedEntry,
+        proposal: "archive",
+        rule: "majority",
+        openedBy: s.maria,
+        reason: "Vencida",
+        openedAt: new Date(past.getTime() - 7 * 86_400_000),
+        closesAt: past,
+      })
+      .returning();
+    await t.db.insert(ballotVoters).values(
+      [s.joao, s.maria, s.ana].map((memberId) => ({
+        ballotId: expired!.id,
+        memberId,
+      })),
+    );
+    const correction = await http()
+      .post(`/entries/${correctedEntry}/ballots`)
+      .set("Cookie", s.mariaCookie)
+      .send({
+        reason: "Competência incorreta",
+        proposal: {
+          kind: "correct",
+          entry: {
+            type: "expense",
+            amountCents: "25000",
+            occurredOn: "2027-01-13",
+            from: { memberId: s.joao },
+            categoryId: s.categoryId,
+          },
+        },
+      })
+      .expect(201);
+    const unrelated = await s.recordExpense("Outra competência");
+    const unrelatedBallot = await http()
+      .post(`/entries/${unrelated}/ballots`)
+      .set("Cookie", s.mariaCookie)
+      .send({ reason: "Outro lançamento", proposal: { kind: "archive" } })
+      .expect(201);
+
+    const close = () =>
+      http().post(`/periods/${period!.id}/close`).set("Cookie", s.joaoCookie);
+    expect((await close().expect(409)).body).toMatchObject({
+      message: "ballot-open",
+    });
+    // Read directly: GET /ballots would itself close the expired ballot.
+    const [closedBallot] = await t.db
+      .select()
+      .from(ballots)
+      .where(eq(ballots.id, expired!.id));
+    expect(closedBallot?.outcome).toBe("rejected");
+    const [openPeriod] = await t.db
+      .select()
+      .from(periods)
+      .where(eq(periods.id, period!.id));
+    expect(openPeriod?.closedAt).toBeNull();
+
+    const { id } = correction.body as { id: string };
+    await http()
+      .post(`/ballots/${id}/votes`)
+      .set("Cookie", s.joaoCookie)
+      .send({ vote: "no" })
+      .expect(204);
+    const anaCookie = await signIn(s.ana);
+    await http()
+      .post(`/ballots/${id}/votes`)
+      .set("Cookie", anaCookie)
+      .send({ vote: "no" })
+      .expect(204);
+    await close().expect(204);
+    const [closedPeriod] = await t.db
+      .select()
+      .from(periods)
+      .where(eq(periods.id, period!.id));
+    expect(closedPeriod).toMatchObject({
+      closedBy: s.joao,
+      closedAt: expect.any(Date) as Date,
+    });
+    const [untouched] = await t.db
+      .select()
+      .from(ballots)
+      .where(eq(ballots.id, (unrelatedBallot.body as { id: string }).id));
+    expect(untouched?.outcome).toBeNull();
+    const audits = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.entityId, period!.id));
+    expect(audits).toMatchObject([{ action: "period.close", actorId: s.joao }]);
+  });
+
+  it("refuses new ledger writes but accepts an idempotent replay after closing", async () => {
+    const s = await seed("Competência Fechada", "ongoing");
+    const [period] = await t.db
+      .insert(periods)
+      .values({
+        projectId: s.projectId,
+        startsOn: "2027-01-12",
+        endsOn: "2027-01-31",
+      })
+      .returning();
+    const expense = (occurredOn: string) =>
+      http().post("/entries/expenses").set("Cookie", s.joaoCookie).send({
+        projectId: s.projectId,
+        amountCents: "25000",
+        categoryId: s.categoryId,
+        occurredOn,
+      });
+    const key = "503ebf4a-6a5d-4bb3-8aa5-08c425247bd3";
+    const saved = await expense("2027-01-12")
+      .set("Idempotency-Key", key)
+      .expect(201);
+    const { id } = saved.body as { id: string };
+    const close = (cookie: string) =>
+      http().post(`/periods/${period!.id}/close`).set("Cookie", cookie);
+    await close(s.leoCookie).expect(403);
+    await close(s.joaoCookie).expect(204);
+    expect((await close(s.joaoCookie).expect(409)).body).toMatchObject({
+      message: "period-closed",
+    });
+    expect((await expense("2027-01-31").expect(409)).body).toMatchObject({
+      message: "period-closed",
+    });
+    expect(
+      (await expense("2027-01-12").set("Idempotency-Key", key).expect(201))
+        .body,
+    ).toEqual(saved.body);
+    await expense("2027-02-01").expect(201);
+    const details = await http()
+      .get(`/entries/${id}`)
+      .set("Cookie", s.joaoCookie)
+      .expect(200);
+    expect(details.body).toMatchObject({
+      canReverse: false,
+      canContest: false,
+    });
+    const reversal = await http()
+      .post(`/entries/${id}/reverse`)
+      .set("Cookie", s.joaoCookie)
+      .send({ reason: "Registro duplicado" })
+      .expect(409);
+    expect(reversal.body).toMatchObject({ message: "period-closed" });
+
+    const accountParty = { accountId: s.accountId, memberId: s.joao };
+    const reserve = await createChoice(
+      conn.db,
+      { partnershipId: s.partnershipId, memberId: s.joao },
+      "account",
+      "Reserva",
+    );
+    await http()
+      .post("/entries/contributions")
+      .set("Cookie", s.joaoCookie)
+      .send({
+        projectId: s.projectId,
+        amountCents: "10000",
+        occurredOn: "2027-01-11",
+        ...accountParty,
+      })
+      .expect(201);
+    for (const [route, fields] of [
+      ["contributions", accountParty],
+      ["withdrawals", accountParty],
+      ["incomes", { to: { accountId: s.accountId } }],
+      ["in-kind-contributions", { memberId: s.joao }],
+      ["transfers", { fromAccountId: s.accountId, toAccountId: reserve.id }],
+      ["reimbursements", accountParty],
+    ] as const) {
+      const response = await http()
+        .post(`/entries/${route}`)
+        .set("Cookie", s.joaoCookie)
+        .send({
+          projectId: s.projectId,
+          amountCents: "1000",
+          occurredOn: "2027-01-12",
+          ...fields,
+        })
+        .expect(409);
+      expect(response.body).toMatchObject({ message: "period-closed" });
+    }
+  });
+});
 
 describe("ballots API", () => {
   it("opens, lists, inspects, and votes on an entry ballot until approval applies it", async () => {
