@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "ballots_member_open_once" ON "ballots" USING btree ("target_member_id") WHERE "ballots"."kind" = 'member' and "ballots"."outcome" is null;

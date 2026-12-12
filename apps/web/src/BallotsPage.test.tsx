@@ -13,6 +13,8 @@ const ballot = (
 ): BallotSummary => ({
   id,
   kind: "entry",
+  targetMember: null,
+  proposedRole: null,
   entryId: "e1",
   entry: {
     id: "e1",
@@ -44,6 +46,39 @@ afterEach(() => {
 });
 
 describe("BallotsPage", () => {
+  it("lets a voter select a member and open a ballot with a reason", async () => {
+    const empty = {
+      status: 200,
+      body: { items: [], next: null, canOpenMemberBallot: true },
+    };
+    const server = fakeServer({
+      "GET /api/ballots?status=open": empty,
+      "GET /api/ballots?status=closed": empty,
+      "GET /api/members/ballot-candidates": {
+        status: 200,
+        body: [{ id: "m2", name: "Bruno", role: "reader" }],
+      },
+      "POST /api/members/m2/ballots": {
+        status: 201,
+        body: { id: "b3", closesAt: "2026-11-18T12:00:00.000Z" },
+      },
+    });
+    render(<BallotsPage />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Votar sobre membro" }),
+    );
+    await userEvent.selectOptions(await screen.findByLabelText("Membro"), "m2");
+    await userEvent.type(screen.getByLabelText("Motivo"), "Entrada do Bruno");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Abrir votação" }),
+    );
+    expect(server.sent("POST /api/members/m2/ballots")[0]?.body).toBe(
+      JSON.stringify({ reason: "Entrada do Bruno" }),
+    );
+    expect(window.location.pathname).toBe("/votacoes/b3");
+    window.history.replaceState(null, "", "/");
+  });
+
   it("lists open ballots first, with the missing vote flagged, then closed", async () => {
     fakeServer({
       "GET /api/ballots?status=open": {

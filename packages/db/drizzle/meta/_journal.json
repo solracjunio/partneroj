@@ -155,6 +155,13 @@
       "when": 1796243978970,
       "tag": "0021_role_change_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797113266566,
+      "tag": "0022_open_member_ballot",
+      "breakpoints": true
     }
   ]
 }

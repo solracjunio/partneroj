@@ -203,4 +203,19 @@ describe("ballot messages", () => {
       }).title,
     ).toBe("Votação aprovada, mas sem efeito.");
   });
+
+  it("does not refer to an entry when a member ballot is rejected", () => {
+    const message = ballotClosedMessage({
+      ballotId,
+      kind: "member",
+      proposal: null,
+      outcome: "rejected",
+      outcomeReason: null,
+      createdAt: new Date("2027-01-19T12:00:00Z"),
+      subscriptionIds: [],
+    });
+    expect(message.body).toBe(
+      "O papel do membro não mudou. Toque para ver o resultado.",
+    );
+  });
 });

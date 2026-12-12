@@ -15,6 +15,7 @@ import { accountsActive } from "./accounts-categories.js";
 import type { Database } from "./client.js";
 import { queueBallotClosedNotification, type Transaction } from "./jobs.js";
 import { loadLedger, toDomainEntry } from "./ledger.js";
+import { applyMemberBallotRole, memberBallotRole } from "./member-roles.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { auditJson, recordEntryIn } from "./record-entry.js";
 import {
@@ -88,6 +89,8 @@ async function reversedAt(
 export const BALLOT_OUTCOME_REASONS = [
   "account-archived",
   "account-overdrawn",
+  "member-role-changed",
+  "too-few-admins",
 ] as const;
 
 export type BallotOutcomeReason = (typeof BALLOT_OUTCOME_REASONS)[number];
@@ -188,13 +191,24 @@ export async function closeBallotIfDueIn(
   let closedAt = prelim.closedAt;
 
   if (prelim.outcome === "approved") {
-    ({ outcome, outcomeReason, closedAt } = await resolveApprovedBallot(
-      tx,
-      boss,
-      row,
-      domainBallot,
-      now,
-    ));
+    if (row.kind === "member") {
+      const target = row.targetMemberId!;
+      outcomeReason = await applyMemberBallotRole(
+        tx,
+        row.partnershipId,
+        target,
+        memberBallotRole(domainBallot.electorate.includes(target)),
+      );
+      if (outcomeReason !== null) outcome = "no-effect";
+    } else {
+      ({ outcome, outcomeReason, closedAt } = await resolveApprovedBallot(
+        tx,
+        boss,
+        row,
+        domainBallot,
+        now,
+      ));
+    }
   }
 
   await tx

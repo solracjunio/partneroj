@@ -24,7 +24,7 @@ Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidad
 - [x] **7. `db` + `api`: receita, aporte em bens, transferência e reembolso.** (#173)
 - [x] **8. `api`: fechar período**, recusado se houver votação aberta sobre um lançamento dele ou uma correção proposta para ele. Votações já vencidas são encerradas antes.
 - [x] **9. `db` + `api`: anúncio do acerto** (7 dias antes; depois dele não se abre votação, e o acerto é gerado quando as abertas terminarem) e conferência de `relatorios/saldos`.
-- [ ] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`). Como a votação pode tornar leitor quem votava, `changeRole` e a aplicação do resultado passam a pegar a trava da sociedade, depois as dos administradores.
+- [x] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`). Como a votação pode tornar leitor quem votava, `changeRole` e a aplicação do resultado pegam a trava da sociedade, depois as dos administradores. [Roteiro de teste manual](teste-manual-bloco-4-item-10.md). (#178)
 
 ## Decisões técnicas
 
@@ -59,8 +59,8 @@ Conta arquivada ou saldo insuficiente na hora de aplicar: "sem efeito", com o mo
 ## Pronto quando
 
 - [x] `relatorios/saldos` bate com a regra de ouro.
-- [ ] Uma votação aprovada gera o estorno e o lançamento corrigido.
-- [ ] Uma votação vencida com o worker parado é encerrada na leitura.
+- [x] Uma votação de correção aprovada gera o estorno e o lançamento corrigido.
+- [x] Uma votação vencida com o worker parado é encerrada na leitura.
 
 Casos de teste obrigatórios: votação empatada, com abstenções, autoestorno durante a votação, aprovação que deixaria a conta negativa, contestar o lançamento corrigido, mudança de papel depois da abertura e apuração repetida.
 
@@ -76,3 +76,4 @@ Casos de teste obrigatórios: votação empatada, com abstenções, autoestorno 
 - **Item 7:** quem vota registra receita para conta ativa ou para o bolso de sócio com peso, aporte em bens de sócio com peso, transferência entre duas contas ativas distintas e reembolso de conta ativa para sócio com peso. O reembolso não aponta para uma despesa específica. A competência é a própria data do lançamento, como no item 6; os itens 8 e 9 também precisam cobrir estes quatro tipos. Arquivar uma conta agora pega a trava da sociedade antes de conferir se o saldo é zero.
 - **Item 8:** um administrador fecha um período existente de projeto contínuo por `POST /periods/:periodId/close`. Se outra votação aberta impedir o fechamento, as apurações já feitas ainda são gravadas. Períodos fechados recusam novos lançamentos e estornos na competência, sem impedir a repetição idempotente de um lançamento já gravado.
 - **Item 9:** um administrador anuncia o acerto de uma obra por `POST /projects/:projectId/settlement/announce`. O anúncio bloqueia imediatamente novas votações e lançamentos manuais (inclusive estorno), mas preserva as votações já abertas e as repetições idempotentes de lançamentos. Repetir o anúncio não muda a data. Qualquer membro pode consultar `GET /projects/:projectId/settlement`: a consulta calcula as sugestões a partir do razão depois de 168 horas e da apuração de todas as votações da obra. Votações vencidas são apuradas na leitura se o worker ainda não as encerrou. Não há job de acerto, pagamento automático nem tela neste item. O teste de `GET /projects/current/balances` confere no centavo que a soma dos saldos dos sócios é igual à soma dos saldos nas contas.
+- **Item 10:** a proposta é inferida pelo eleitorado congelado: se o alvo votava, vira leitor; se não votava, vira sócio. Os avisos usam os jobs de votação existentes. O resultado coletivo é auditado sem atribuir a mudança a um único membro.

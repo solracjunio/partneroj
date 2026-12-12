@@ -376,75 +376,84 @@ describe("the worker", () => {
     }
   }, 20_000);
 
-  it("closes overdue ballots on startup before consuming late reminders", async () => {
-    // Stop the shared worker, insert an overdue ballot + a queued reminder,
-    // then start a fresh worker and verify it closes the ballot and sends ONLY
-    // the outcome push (no late reminder).
-    send.mockClear();
-    log.mockClear();
-    const s = await seed(w);
-    const joao = await subscribedPhone(w, s.joao);
-    const maria = await subscribedPhone(w, s.maria);
-    const leo = await subscribedPhone(w, s.leo);
-    const entry = await spend(w, s);
-    await vi.waitFor(
-      () =>
-        expect(
-          send.mock.calls.filter(
-            ([, payload]) =>
-              (JSON.parse(payload) as { tag?: string }).tag === entry.id,
-          ),
-        ).toHaveLength(2),
-      { timeout: 10_000, interval: 100 },
-    );
+  it.each(["entry", "member"] as const)(
+    "closes overdue %s ballots on startup before consuming late reminders",
+    async (kind) => {
+      // Stop the shared worker, insert an overdue ballot + a queued reminder,
+      // then start a fresh worker and verify it closes the ballot and sends ONLY
+      // the outcome push (no late reminder).
+      send.mockClear();
+      log.mockClear();
+      const s = await seed(w);
+      const joao = await subscribedPhone(w, s.joao);
+      const maria = await subscribedPhone(w, s.maria);
+      const leo = await subscribedPhone(w, s.leo);
+      const entry = await spend(w, s);
+      await vi.waitFor(
+        () =>
+          expect(
+            send.mock.calls.filter(
+              ([, payload]) =>
+                (JSON.parse(payload) as { tag?: string }).tag === entry.id,
+            ),
+          ).toHaveLength(2),
+        { timeout: 10_000, interval: 100 },
+      );
 
-    await worker.stop({ graceful: false });
-    send.mockClear();
-    log.mockClear();
+      await worker.stop({ graceful: false });
+      send.mockClear();
+      log.mockClear();
 
-    const now = new Date();
-    const past = new Date(now.getTime() - 60_000);
-    const [overdue] = await w.t.db
-      .insert(ballots)
-      .values({
-        partnershipId: s.partnershipId,
-        kind: "entry",
-        entryId: entry.id,
-        proposal: "archive",
-        rule: "majority",
-        openedBy: s.maria,
-        reason: "Vencida com worker parado",
-        openedAt: new Date(past.getTime() - 7 * 86_400_000),
-        closesAt: past,
-      })
-      .returning({ id: ballots.id });
-    await w.t.db.insert(ballotVoters).values([
-      { ballotId: overdue!.id, memberId: s.joao },
-      { ballotId: overdue!.id, memberId: s.maria },
-    ]);
-    await w.boss.send(queues.ballotReminder, { ballotId: overdue!.id });
+      const now = new Date();
+      const past = new Date(now.getTime() - 60_000);
+      const [overdue] = await w.t.db
+        .insert(ballots)
+        .values({
+          partnershipId: s.partnershipId,
+          kind,
+          ...(kind === "entry"
+            ? { entryId: entry.id, proposal: "archive" as const }
+            : { targetMemberId: s.leo }),
+          rule: "majority",
+          openedBy: s.maria,
+          reason: "Vencida com worker parado",
+          openedAt: new Date(past.getTime() - 7 * 86_400_000),
+          closesAt: past,
+        })
+        .returning({ id: ballots.id });
+      await w.t.db.insert(ballotVoters).values([
+        { ballotId: overdue!.id, memberId: s.joao },
+        { ballotId: overdue!.id, memberId: s.maria },
+      ]);
+      await w.boss.send(queues.ballotReminder, { ballotId: overdue!.id });
 
-    worker = await startJobQueue(w.app.connectionString);
-    await startWorker({ db: w.app.db, boss: worker, send, log });
+      worker = await startJobQueue(w.app.connectionString);
+      await startWorker({ db: w.app.db, boss: worker, send, log });
 
-    const [closedRow] = await w.app.db
-      .select({ outcome: ballots.outcome })
-      .from(ballots)
-      .where(eq(ballots.id, overdue!.id));
-    expect(closedRow!.outcome).toBe("rejected");
+      const [closedRow] = await w.app.db
+        .select({ outcome: ballots.outcome })
+        .from(ballots)
+        .where(eq(ballots.id, overdue!.id));
+      expect(closedRow!.outcome).toBe("rejected");
 
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3), {
-      timeout: 10_000,
-      interval: 100,
-    });
-    expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
-      [joao.endpoint, maria.endpoint, leo.endpoint].sort(),
-    );
-    for (const [, payload] of send.mock.calls) {
-      expect(JSON.parse(payload)).toMatchObject({
-        title: "Votação rejeitada.",
-        tag: overdue!.id,
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3), {
+        timeout: 10_000,
+        interval: 100,
       });
-    }
-  }, 20_000);
+      expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
+        [joao.endpoint, maria.endpoint, leo.endpoint].sort(),
+      );
+      for (const [, payload] of send.mock.calls) {
+        expect(JSON.parse(payload)).toMatchObject({
+          title: "Votação rejeitada.",
+          tag: overdue!.id,
+          body:
+            kind === "member"
+              ? "O papel do membro não mudou. Toque para ver o resultado."
+              : "O lançamento continua como estava. Toque para ver o resultado.",
+        });
+      }
+    },
+    20_000,
+  );
 });

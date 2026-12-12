@@ -18,7 +18,9 @@ import {
   closeBallotIfDue,
   type BallotOutcomeReason,
 } from "./ballot-closing.js";
+import { countVotesByBallot } from "./ballot-read-tally.js";
 import type { Database } from "./client.js";
+import { memberBallotRole } from "./member-roles.js";
 import {
   accounts,
   ballotProposedEntries,
@@ -44,6 +46,8 @@ export interface BallotSummaryRow {
   kind: (typeof ballots.$inferSelect)["kind"];
   entryId: string | null;
   entry: BallotEntrySummaryRow | null;
+  targetMember: { id: string; name: string } | null;
+  proposedRole: "partner" | "reader" | null;
   proposal: (typeof ballots.$inferSelect)["proposal"];
   rule: (typeof ballots.$inferSelect)["rule"];
   reason: string;
@@ -241,18 +245,21 @@ async function hydrateSummaries(
   viewerId: string,
 ): Promise<BallotSummaryRow[]> {
   const ballotIds = rows.map((r) => r.id);
-  const openerIds = [...new Set(rows.map((r) => r.openedBy))];
+  const memberIds = new Set(rows.map((r) => r.openedBy));
+  for (const { targetMemberId } of rows) {
+    if (targetMemberId !== null) memberIds.add(targetMemberId);
+  }
   const entryIds = [
     ...new Set(
       rows.map((r) => r.entryId).filter((id): id is string => id !== null),
     ),
   ];
 
-  const [openerRows, entryMap, voterRows, voteRows] = await Promise.all([
+  const [memberRows, entryMap, voterRows, voteRows] = await Promise.all([
     db
       .select({ id: members.id, name: members.name })
       .from(members)
-      .where(inArray(members.id, openerIds)),
+      .where(inArray(members.id, [...memberIds])),
     loadEntrySummaries(db, entryIds),
     db
       .select({
@@ -271,7 +278,7 @@ async function hydrateSummaries(
       .where(inArray(votes.ballotId, ballotIds)),
   ]);
 
-  const openers = new Map(openerRows.map((m) => [m.id, m]));
+  const memberMap = new Map(memberRows.map((m) => [m.id, m]));
   const votersByBallot = new Map<string, Set<string>>();
   for (const v of voterRows) {
     const set = votersByBallot.get(v.ballotId) ?? new Set<string>();
@@ -279,21 +286,7 @@ async function hydrateSummaries(
     votersByBallot.set(v.ballotId, set);
   }
 
-  const votesByBallot = new Map<
-    string,
-    { yes: number; no: number; myVote: "yes" | "no" | null }
-  >();
-  for (const v of voteRows) {
-    const acc = votesByBallot.get(v.ballotId) ?? {
-      yes: 0,
-      no: 0,
-      myVote: null,
-    };
-    if (v.approve) acc.yes += 1;
-    else acc.no += 1;
-    if (v.memberId === viewerId) acc.myVote = v.approve ? "yes" : "no";
-    votesByBallot.set(v.ballotId, acc);
-  }
+  const votesByBallot = countVotesByBallot(voteRows, viewerId);
 
   return rows.map((row) => {
     const voters = votersByBallot.get(row.id) ?? new Set<string>();
@@ -308,10 +301,18 @@ async function hydrateSummaries(
       kind: row.kind,
       entryId: row.entryId,
       entry: row.entryId === null ? null : (entryMap.get(row.entryId) ?? null),
+      targetMember:
+        row.targetMemberId === null
+          ? null
+          : (memberMap.get(row.targetMemberId) ?? null),
+      proposedRole:
+        row.targetMemberId === null
+          ? null
+          : memberBallotRole(voters.has(row.targetMemberId)),
       proposal: row.proposal,
       rule: row.rule,
       reason: row.reason,
-      openedBy: openers.get(row.openedBy)!,
+      openedBy: memberMap.get(row.openedBy)!,
       openedAt: row.openedAt,
       closesAt: row.closesAt,
       status: isOpen ? "open" : "closed",

@@ -356,6 +356,9 @@ export const ballots = pgTable(
     uniqueIndex("ballots_entry_once")
       .on(t.entryId)
       .where(sql`${t.outcome} is distinct from 'no-effect'`),
+    uniqueIndex("ballots_member_open_once")
+      .on(t.targetMemberId)
+      .where(sql`${t.kind} = 'member' and ${t.outcome} is null`),
     // For ballot_proposed_entries to reference only a correction.
     unique("ballots_id_proposal_unique").on(t.id, t.proposal),
   ],

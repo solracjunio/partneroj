@@ -132,7 +132,10 @@ export function ballotClosedMessage(notice: BallotClosedNotice): PushMessage {
     case "rejected":
       return {
         title: "Votação rejeitada.",
-        body: "O lançamento continua como estava. Toque para ver o resultado.",
+        body:
+          notice.kind === "member"
+            ? "O papel do membro não mudou. Toque para ver o resultado."
+            : "O lançamento continua como estava. Toque para ver o resultado.",
         tag: notice.ballotId,
         url,
       };
