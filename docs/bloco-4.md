@@ -21,7 +21,7 @@ Regras da votação: [ADR 0004](adr/0004-votacao-sobre-lancamento-por-unanimidad
 - [x] **4. `worker`: job de encerramento, lembrete de 24 h e avisos** (abertura, lembrete só para quem não votou, resultado). (#166)
 - [x] **5. `web`: "Discordo deste lançamento"** (arquivar ou corrigir, com motivo) e tela de votações com "Concordo" e "Não concordo". (#168, #169)
 - [x] **6. `db` + `api`: aporte e retirada.** `recordAccountEntry` e as rotas `POST /entries/contributions` e `/entries/withdrawals`, com o aviso nomeando o sócio. (#171)
-- [ ] **7. `db` + `api`: receita, aporte em bens, transferência e reembolso.**
+- [x] **7. `db` + `api`: receita, aporte em bens, transferência e reembolso.** (#173)
 - [ ] **8. `api`: fechar período**, recusado se houver votação aberta sobre um lançamento dele ou uma correção proposta para ele. Votações já vencidas são encerradas antes.
 - [ ] **9. `db` + `api`: anúncio do acerto** (7 dias antes; depois dele não se abre votação, e o acerto é gerado quando as abertas terminarem) e conferência de `relatorios/saldos`.
 - [ ] **10. Votação sobre membro** (migration, `db`, `api`, `worker` e `web`). Como a votação pode tornar leitor quem votava, `changeRole` e a aplicação do resultado passam a pegar a trava da sociedade, depois as dos administradores.
