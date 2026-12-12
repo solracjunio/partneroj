@@ -62,6 +62,7 @@ interface Side {
   /** The other admin: has a weight in the project, as the admin does. */
   otherId: string;
   projectId: string;
+  constructionId: string;
   periodId: string;
   categoryId: string;
   accountId: string;
@@ -155,6 +156,14 @@ async function seed(mark: string): Promise<Side> {
     string,
     string,
   ];
+  const construction = await createProject(conn.db, {
+    partnershipId,
+    name: `${mark} obra`,
+    kind: "construction",
+    startsOn: "2027-01-11",
+    weights: [{ memberId: adminId, weight: 1 }],
+    actorId: null,
+  });
   const project = await createProject(conn.db, {
     partnershipId,
     name: `${mark} casa`,
@@ -286,6 +295,7 @@ async function seed(mark: string): Promise<Side> {
     partnerId,
     otherId,
     ...ids,
+    constructionId: construction.id,
     accountId: account.id,
     reserveId: reserve.id,
     entryId,
@@ -416,6 +426,22 @@ function movementAttack(
 }
 
 const withIds: Record<string, Attack> = {
+  "POST /projects/{projectId}/settlement/announce": {
+    send: (as, id) =>
+      http()
+        .post(`/projects/${id}/settlement/announce`)
+        .set("Cookie", as.cookie),
+    theirs: () => a.constructionId,
+    answer: 404,
+    owner: 204,
+  },
+  "GET /projects/{projectId}/settlement": {
+    send: (as, id) =>
+      http().get(`/projects/${id}/settlement`).set("Cookie", as.cookie),
+    theirs: () => a.constructionId,
+    answer: 404,
+    owner: 200,
+  },
   "POST /periods/{periodId}/close": {
     send: (as, id) =>
       http().post(`/periods/${id}/close`).set("Cookie", as.cookie),

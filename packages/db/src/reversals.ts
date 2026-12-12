@@ -23,7 +23,11 @@ import { ballots, entries, projects } from "./schema.js";
 
 /** Why a reversal was refused; the API turns each into a response. */
 export type ReversalRefusal =
-  ReversalErrorCode | "not-author" | "account-archived" | "period-closed";
+  | ReversalErrorCode
+  | "not-author"
+  | "account-archived"
+  | "period-closed"
+  | "settlement-announced";
 
 export class ReversalRefused extends Error {
   constructor(readonly reason: ReversalRefusal) {
@@ -104,7 +108,7 @@ async function reverseIn(
   await lockPartnership(tx, actor.partnershipId);
   const now = new Date();
   const [found] = await tx
-    .select({ entry: entries })
+    .select({ entry: entries, announcedAt: projects.settlementAnnouncedAt })
     .from(entries)
     .innerJoin(projects, eq(projects.id, entries.projectId))
     .where(
@@ -118,6 +122,9 @@ async function reverseIn(
   const original = found.entry;
   if (original.authorId !== actor.memberId) {
     throw new ReversalRefused("not-author");
+  }
+  if (found.announcedAt !== null) {
+    throw new ReversalRefused("settlement-announced");
   }
   if (await isAccrualClosed(tx, original.projectId, original.accrualOn)) {
     throw new ReversalRefused("period-closed");

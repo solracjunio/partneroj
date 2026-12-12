@@ -179,7 +179,11 @@ export class EntriesController {
       if (error.reason === "payer-without-weight") {
         throw new ForbiddenException(error.reason);
       }
-      if (error.reason === "key-reused" || error.reason === "period-closed") {
+      if (
+        error.reason === "key-reused" ||
+        error.reason === "period-closed" ||
+        error.reason === "settlement-announced"
+      ) {
         throw new ConflictException(error.reason);
       }
       throw new UnprocessableEntityException(error.reason);
@@ -274,7 +278,11 @@ export class EntriesController {
       };
     } catch (error) {
       if (!(error instanceof AccountEntryRefused)) throw error;
-      if (error.reason === "key-reused" || error.reason === "period-closed") {
+      if (
+        error.reason === "key-reused" ||
+        error.reason === "period-closed" ||
+        error.reason === "settlement-announced"
+      ) {
         throw new ConflictException(error.reason);
       }
       // Another partnership's project, account or member looks the same as
@@ -322,6 +330,7 @@ export class EntriesController {
         case "corrected-by-ballot":
         case "account-archived":
         case "period-closed":
+        case "settlement-announced":
           throw new ConflictException(error.reason);
         case "reason-required":
         case "account-overdrawn":

@@ -1,4 +1,5 @@
 // Zod schemas and types shared by the API and the web app.
+export type { ProjectSettlement, SettlementTransfer } from "./settlement.js";
 export {
   AUDIT_PAGE_SIZE,
   auditQuery,

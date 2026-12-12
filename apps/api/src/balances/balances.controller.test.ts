@@ -5,12 +5,15 @@ import { Test } from "@nestjs/testing";
 import { ThrottlerGuard } from "@nestjs/throttler";
 import {
   addCategories,
+  auditLog,
   categories,
+  createChoice,
   createInvite,
   createPartnership,
   createProject,
   installJobQueue,
   type PgBoss,
+  projects,
   recordExpense,
   reverseEntry,
   startJobQueue,
@@ -21,8 +24,8 @@ import {
   startTestDatabase,
   type TestDatabase,
 } from "@partneroj/db/testing";
-import { eq } from "drizzle-orm";
-import type { ProjectBalances } from "@partneroj/contracts";
+import type { ProjectBalances, ProjectSettlement } from "@partneroj/contracts";
+import { and, eq } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -144,7 +147,188 @@ const spend = (s: Seed, memberId: string, amount: bigint) =>
     },
   );
 
+describe("POST /projects/:projectId/settlement/announce", () => {
+  it("records the announcement of a construction's final settlement", async () => {
+    const s = await seed();
+    const cookie = await signIn(s.joao);
+    const before = Date.now();
+    const announce = (as: string) =>
+      http()
+        .post(`/projects/${s.projectId}/settlement/announce`)
+        .set("Cookie", as);
+    const read = async () => {
+      const [project] = await conn.db
+        .select({ announcedAt: projects.settlementAnnouncedAt })
+        .from(projects)
+        .where(eq(projects.id, s.projectId));
+      return project?.announcedAt;
+    };
+    await announce(await signIn(s.leo)).expect(403);
+    expect(await read()).toBeNull();
+    await announce(cookie).expect(204);
+    const announced = await read();
+    expect(announced?.getTime()).toBeGreaterThanOrEqual(before);
+    expect(announced?.getTime()).toBeLessThanOrEqual(Date.now());
+    await announce(await signIn(s.maria)).expect(204);
+    expect(await read()).toEqual(announced);
+    const audits = await conn.db
+      .select({ actorId: auditLog.actorId })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.entityId, s.projectId),
+          eq(auditLog.action, "settlement.announce"),
+        ),
+      );
+    expect(audits).toEqual([{ actorId: s.joao }]);
+  });
+
+  it("freezes manual money changes, but accepts a replay of a save", async () => {
+    const s = await seed("Frozen construction");
+    const cookie = await signIn(s.joao);
+    const accountActor = { memberId: s.joao, partnershipId: s.partnershipId };
+    const account = await createChoice(
+      conn.db,
+      accountActor,
+      "account",
+      "Bank",
+    );
+    const other = await createChoice(conn.db, accountActor, "account", "Cash");
+    const common = {
+      projectId: s.projectId,
+      amountCents: "1001",
+      occurredOn: "2027-01-12",
+    };
+    const sides = { memberId: s.joao, accountId: account.id };
+    const expense = { ...common, categoryId: s.materialId };
+    const posted = (route: string) =>
+      http().post(`/entries/${route}`).set("Cookie", cookie);
+    const key = "c6b3db79-565b-45b2-95ad-cb206dcfdf70";
+    const saved = await posted("expenses")
+      .set("Idempotency-Key", key)
+      .send(expense)
+      .expect(201);
+    const { id } = saved.body as { id: string };
+    await posted("contributions")
+      .send({ ...common, ...sides, amountCents: "4000" })
+      .expect(201);
+    await http()
+      .post(`/projects/${s.projectId}/settlement/announce`)
+      .set("Cookie", cookie)
+      .expect(204);
+
+    for (const [route, fields] of [
+      ["expenses", { categoryId: s.materialId }],
+      ["contributions", sides],
+      ["withdrawals", sides],
+      ["incomes", { to: { accountId: account.id } }],
+      ["in-kind-contributions", { memberId: s.joao }],
+      ["transfers", { fromAccountId: account.id, toAccountId: other.id }],
+      ["reimbursements", sides],
+    ] as const) {
+      await posted(route)
+        .send({ ...common, ...fields })
+        .expect(409)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ message: "settlement-announced" }),
+        );
+    }
+    const reversed = await posted(`${id}/reverse`)
+      .send({ reason: "Duplicado" })
+      .expect(409);
+    expect(reversed.body).toMatchObject({ message: "settlement-announced" });
+    const replay = await posted("expenses")
+      .set("Idempotency-Key", key)
+      .send(expense)
+      .expect(201);
+    expect(replay.body).toEqual(saved.body);
+
+    const details = await http()
+      .get(`/entries/${id}`)
+      .set("Cookie", cookie)
+      .expect(200);
+    expect(details.body).toMatchObject({
+      canReverse: false,
+      canContest: false,
+    });
+  });
+});
+
 describe("GET /projects/current/balances", () => {
+  it("balances partners and accounts to the cent across mixed movements", async () => {
+    const s = await seed("Saldos mistos");
+    const cookie = await signIn(s.joao);
+    const actor = { memberId: s.joao, partnershipId: s.partnershipId };
+    const bank = await createChoice(conn.db, actor, "account", "Banco");
+    const cash = await createChoice(conn.db, actor, "account", "Caixa");
+    const bankSide = { accountId: bank.id, memberId: s.joao };
+    for (const [route, amountCents, fields] of [
+      ["contributions", "10001", bankSide],
+      ["in-kind-contributions", "3001", { memberId: s.maria }],
+      ["incomes", "1201", { to: { accountId: bank.id } }],
+      ["incomes", "501", { to: { memberId: s.maria } }],
+      ["reimbursements", "700", { ...bankSide, memberId: s.maria }],
+      ["withdrawals", "333", bankSide],
+      ["transfers", "2000", { fromAccountId: bank.id, toAccountId: cash.id }],
+    ] as const) {
+      await http()
+        .post(`/entries/${route}`)
+        .set("Cookie", cookie)
+        .send({
+          projectId: s.projectId,
+          occurredOn: "2027-01-12",
+          amountCents,
+          ...fields,
+        })
+        .expect(201);
+    }
+    await spend(s, s.joao, 130n);
+    const duplicate = await spend(s, s.maria, 1001n);
+    await reverseEntry(
+      conn.db,
+      boss,
+      { memberId: s.maria, partnershipId: s.partnershipId },
+      { entryId: duplicate.id, reason: "Duplicado" },
+    );
+
+    const response = await http()
+      .get("/projects/current/balances")
+      .set("Cookie", cookie)
+      .expect(200);
+    const body = response.body as ProjectBalances;
+    expect(body.resultCents).toBe("-1429");
+    expect(body.accounts).toEqual([
+      { id: bank.id, name: "Banco", balanceCents: "8169" },
+      { id: cash.id, name: "Caixa", balanceCents: "2000" },
+    ]);
+    expect(
+      body.partners.reduce((sum, p) => sum + BigInt(p.balanceCents), 0n),
+    ).toBe(body.accounts.reduce((sum, a) => sum + BigInt(a.balanceCents), 0n));
+
+    // The final settlement pays those same balances out of both accounts.
+    const url = `/projects/${s.projectId}/settlement`;
+    await http().post(`${url}/announce`).set("Cookie", cookie).expect(204);
+    await t.db
+      .update(projects)
+      .set({ settlementAnnouncedAt: new Date(Date.now() - 8 * 86_400_000) })
+      .where(eq(projects.id, s.projectId));
+    const settlement = (await http().get(url).set("Cookie", cookie).expect(200))
+      .body as ProjectSettlement;
+    expect(settlement.state).toBe("ready");
+    if (settlement.state !== "ready") return;
+    for (const account of body.accounts) {
+      const paid = settlement.transfers
+        .filter(
+          (t) =>
+            t.kind === "withdrawal" &&
+            "accountId" in t.from &&
+            t.from.accountId === account.id,
+        )
+        .reduce((sum, t) => sum + BigInt(t.amountCents), 0n);
+      expect(paid).toBe(BigInt(account.balanceCents));
+    }
+  });
+
   it("answers each partner's balance and fair share, in cents as text", async () => {
     const s = await seed();
     await spend(s, s.joao, 30001n);
