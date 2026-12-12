@@ -61,6 +61,7 @@ export type ExpenseRefusal =
   | "category-not-found"
   | "payer-without-weight"
   | "period-closed"
+  | "settlement-announced"
   /** The payer already used this key for a different expense. */
   | "key-reused";
 
@@ -135,7 +136,7 @@ async function recordIn(
     if (earlier !== undefined) return sameExpense(earlier, expense);
   }
   const [project] = await tx
-    .select({ id: projects.id })
+    .select({ id: projects.id, announcedAt: projects.settlementAnnouncedAt })
     .from(projects)
     .where(
       and(
@@ -144,6 +145,9 @@ async function recordIn(
       ),
     );
   if (project === undefined) throw new ExpenseRefused("project-not-found");
+  if (project.announcedAt !== null) {
+    throw new ExpenseRefused("settlement-announced");
+  }
 
   const [category] = await tx
     .select({ id: categories.id })

@@ -26,6 +26,7 @@ export type AccountEntryRefusal =
   | "account-overdrawn"
   | "same-account"
   | "period-closed"
+  | "settlement-announced"
   /** The author already used this key for a different entry. */
   | "key-reused";
 
@@ -120,17 +121,6 @@ async function recordIn(
     const earlier = await findByKey(tx, actor.memberId, request.idempotencyKey);
     if (earlier !== undefined) return same(earlier, request);
   }
-  const [project] = await tx
-    .select({ id: projects.id })
-    .from(projects)
-    .where(
-      and(
-        eq(projects.id, request.projectId),
-        eq(projects.partnershipId, actor.partnershipId),
-      ),
-    );
-  if (project === undefined) throw new AccountEntryRefused("project-not-found");
-
   // The lock first, then everything below reads the committed state.
   await lockPartnership(tx, actor.partnershipId);
   // The same save may have committed while this one waited for the lock:
@@ -139,6 +129,19 @@ async function recordIn(
   if (request.idempotencyKey !== undefined) {
     const earlier = await findByKey(tx, actor.memberId, request.idempotencyKey);
     if (earlier !== undefined) return same(earlier, request);
+  }
+  const [project] = await tx
+    .select({ id: projects.id, announcedAt: projects.settlementAnnouncedAt })
+    .from(projects)
+    .where(
+      and(
+        eq(projects.id, request.projectId),
+        eq(projects.partnershipId, actor.partnershipId),
+      ),
+    );
+  if (project === undefined) throw new AccountEntryRefused("project-not-found");
+  if (project.announcedAt !== null) {
+    throw new AccountEntryRefused("settlement-announced");
   }
 
   const movement = {

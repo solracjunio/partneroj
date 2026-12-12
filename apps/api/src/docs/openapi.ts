@@ -40,6 +40,7 @@ import {
   unauthorized,
   withOperationIds,
 } from "./openapi-parts.js";
+import { settlementRoutes } from "./openapi-settlements.js";
 
 export type { OpenApiDocument } from "./openapi-parts.js";
 
@@ -79,7 +80,7 @@ function recordMovement(
         "403": { description: "A reader." },
         "409": {
           description:
-            "`key-reused` (the key came with a different entry) or `period-closed`.",
+            "`key-reused` (the key came with a different entry), `period-closed`, or `settlement-announced`.",
         },
         "422": { description: `\`project-not-found\`, ${refusals}.` },
       },
@@ -116,6 +117,7 @@ export function openApiDocument(): OpenApiDocument {
       },
       ...accessRoutes(),
       ...ballotRoutes(),
+      ...settlementRoutes(),
       "/periods/{periodId}/close": {
         post: {
           summary: "Close an accrual period",
@@ -182,7 +184,7 @@ export function openApiDocument(): OpenApiDocument {
             "403": { description: "A reader; or `payer-without-weight`." },
             "409": {
               description:
-                "`key-reused` (the key came with a different expense) or `period-closed`.",
+                "`key-reused` (the key came with a different expense), `period-closed`, or `settlement-announced`.",
             },
             "422": {
               description:
@@ -261,7 +263,7 @@ export function openApiDocument(): OpenApiDocument {
             "404": { description: "`entry-not-found`." },
             "409": {
               description:
-                "`already-reversed`, `reversal-of-reversal`, `corrected-by-ballot`, `period-closed`, or `account-archived` (restore the account first).",
+                "`already-reversed`, `reversal-of-reversal`, `corrected-by-ballot`, `period-closed`, `settlement-announced`, or `account-archived` (restore the account first).",
             },
             "422": { description: "`reason-required`, `account-overdrawn`." },
           },

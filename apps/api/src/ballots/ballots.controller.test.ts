@@ -19,6 +19,7 @@ import {
   partnerships,
   periods,
   type PgBoss,
+  projects,
   startJobQueue,
 } from "@partneroj/db";
 import {
@@ -413,6 +414,140 @@ describe("period closing", () => {
         .expect(409);
       expect(response.body).toMatchObject({ message: "period-closed" });
     }
+  });
+});
+
+describe("final settlement", () => {
+  it("waits for the announced date and existing ballots, then includes a correction", async () => {
+    const s = await seed("Acerto com correção");
+    const entryId = await s.recordExpense("Cimento");
+    const other = await s.recordExpense("Frete", "3000");
+    const opened = await http()
+      .post(`/entries/${entryId}/ballots`)
+      .set("Cookie", s.mariaCookie)
+      .send({
+        reason: "Valor era 210 reais",
+        proposal: {
+          kind: "correct",
+          entry: {
+            type: "expense",
+            amountCents: "21000",
+            occurredOn: "2027-01-12",
+            from: { memberId: s.joao },
+            categoryId: s.categoryId,
+          },
+        },
+      })
+      .expect(201);
+    const id = (opened.body as { id: string }).id;
+    const url = `/projects/${s.projectId}/settlement`;
+    const read = () => http().get(url).set("Cookie", s.leoCookie).expect(200);
+    expect((await read()).body).toEqual({ state: "not-announced" });
+    await http()
+      .post(`${url}/announce`)
+      .set("Cookie", s.joaoCookie)
+      .expect(204);
+
+    const denied = await http()
+      .post(`/entries/${other}/ballots`)
+      .set("Cookie", s.mariaCookie)
+      .send({ proposal: { kind: "archive" }, reason: "Discordo" })
+      .expect(409);
+    expect(denied.body).toMatchObject({ message: "settlement-announced" });
+
+    const pending = (await read()).body as {
+      state: string;
+      announcedAt: string;
+      availableAt: string;
+    };
+    const week = 7 * 86_400_000;
+    expect(pending.state).toBe("pending");
+    expect(
+      Date.parse(pending.availableAt) - Date.parse(pending.announcedAt),
+    ).toBe(week);
+
+    // Move the announcement back while keeping this ballot genuinely open.
+    const setAnnouncement = (offset: number) =>
+      t.db
+        .update(projects)
+        .set({ settlementAnnouncedAt: new Date(Date.now() - week + offset) })
+        .where(eq(projects.id, s.projectId));
+    await setAnnouncement(-60_000);
+    expect((await read()).body).toMatchObject({ state: "pending" });
+    for (const cookie of [s.mariaCookie, s.joaoCookie]) {
+      await http()
+        .post(`/ballots/${id}/votes`)
+        .set("Cookie", cookie)
+        .send({ vote: "yes" })
+        .expect(204);
+    }
+    // The notice also holds back a completed vote on its own.
+    await setAnnouncement(60_000);
+    expect((await read()).body).toMatchObject({ state: "pending" });
+    await setAnnouncement(-60_000);
+    const ready = await read();
+    expect(ready.headers["cache-control"]).toBe("no-store");
+    expect(ready.body).toMatchObject({ state: "ready" });
+    const { transfers } = ready.body as { transfers: unknown[] };
+    expect(transfers).toHaveLength(2);
+    expect(transfers).toEqual(
+      expect.arrayContaining(
+        [s.maria, s.ana].map((payer) => ({
+          kind: "pix",
+          from: { memberId: payer },
+          to: { memberId: s.joao },
+          amountCents: "8000",
+        })),
+      ),
+    );
+    expect((await read()).body).toEqual(ready.body);
+  });
+
+  it("resolves due ballots when reading the settlement with no worker", async () => {
+    const s = await seed("Acerto com votação vencida");
+    const entryId = await s.recordExpense("Material");
+    const day = 86_400_000;
+    const now = Date.now();
+    const [ballot] = await t.db
+      .insert(ballots)
+      .values({
+        partnershipId: s.partnershipId,
+        kind: "entry",
+        entryId,
+        proposal: "archive",
+        rule: "majority",
+        openedBy: s.maria,
+        reason: "Discordo",
+        openedAt: new Date(now - 9 * day),
+        closesAt: new Date(now - 2 * day),
+      })
+      .returning({ id: ballots.id });
+    await t.db.insert(ballotVoters).values(
+      [s.joao, s.maria, s.ana].map((memberId) => ({
+        ballotId: ballot!.id,
+        memberId,
+      })),
+    );
+    const url = `/projects/${s.projectId}/settlement`;
+    await http()
+      .post(`${url}/announce`)
+      .set("Cookie", s.joaoCookie)
+      .expect(204);
+    await t.db
+      .update(projects)
+      .set({ settlementAnnouncedAt: new Date(now - 8 * day) })
+      .where(eq(projects.id, s.projectId));
+
+    const response = await http()
+      .get(url)
+      .set("Cookie", s.leoCookie)
+      .expect(200);
+    expect(response.body).toMatchObject({ state: "ready" });
+    const [closed] = await t.db
+      .select({ outcome: ballots.outcome })
+      .from(ballots)
+      .where(eq(ballots.id, ballot!.id));
+    expect(closed?.outcome).toBe("rejected");
   });
 });
 

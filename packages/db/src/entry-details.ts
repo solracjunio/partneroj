@@ -54,6 +54,7 @@ export async function findEntryDetails(
     .select({
       id: entries.id,
       projectId: entries.projectId,
+      announcedAt: projects.settlementAnnouncedAt,
       accrualOn: entries.accrualOn,
       type: entries.type,
       amount: entries.amount,
@@ -147,6 +148,7 @@ export async function findEntryDetails(
     reversalOf: e.reversalOf,
     canReverse:
       e.authorId === input.memberId &&
+      e.announcedAt === null &&
       e.reversalOf === null &&
       e.createdByBallotId === null &&
       undone === undefined &&
