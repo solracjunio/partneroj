@@ -3,6 +3,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { contestState } from "./entry-ballots.js";
+import { isAccrualClosed } from "./project-periods.js";
 import { categories, entries, members, projects, receipts } from "./schema.js";
 
 export interface EntryDetailsRow {
@@ -52,6 +53,8 @@ export async function findEntryDetails(
   const [row] = await db
     .select({
       id: entries.id,
+      projectId: entries.projectId,
+      accrualOn: entries.accrualOn,
       type: entries.type,
       amount: entries.amount,
       occurredOn: entries.occurredOn,
@@ -146,7 +149,8 @@ export async function findEntryDetails(
       e.authorId === input.memberId &&
       e.reversalOf === null &&
       e.createdByBallotId === null &&
-      undone === undefined,
+      undone === undefined &&
+      !(await isAccrualClosed(db, e.projectId, e.accrualOn)),
     canContest: contest.canContest,
     openBallotId: contest.openBallotId,
   };

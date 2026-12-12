@@ -1,6 +1,6 @@
 // The lock taken first by every write that checks rows other writes change:
-// money out of an account, ballots and periods (docs/bloco-4.md). A pocket
-// expense checks none of them, so it doesn't take it.
+// money out of an account, ballots, periods and the role of whoever closes
+// a period (docs/bloco-4.md).
 import { eq } from "drizzle-orm";
 import type { Transaction } from "./jobs.js";
 import { partnerships } from "./schema.js";

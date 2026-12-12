@@ -62,6 +62,7 @@ interface Side {
   /** The other admin: has a weight in the project, as the admin does. */
   otherId: string;
   projectId: string;
+  periodId: string;
   categoryId: string;
   accountId: string;
   reserveId: string;
@@ -157,7 +158,7 @@ async function seed(mark: string): Promise<Side> {
   const project = await createProject(conn.db, {
     partnershipId,
     name: `${mark} casa`,
-    kind: "construction",
+    kind: "ongoing",
     startsOn: "2027-01-11",
     weights: [
       { memberId: adminId, weight: 1 },
@@ -165,6 +166,11 @@ async function seed(mark: string): Promise<Side> {
     ],
     actorId: null,
   });
+  const [periodId] = await rows(sql`
+    insert into periods (project_id, starts_on, ends_on)
+    values (${project.id}, '2027-02-01', '2027-02-28')
+    returning id as value
+  `);
   await addCategories(conn.db, {
     partnershipId,
     names: [`${mark} material`],
@@ -287,6 +293,7 @@ async function seed(mark: string): Promise<Side> {
     openBallotEntries,
     receiptId: (receipt.body as { id: string }).id,
     activityId: activityId!,
+    periodId: periodId!,
     auditId: auditId!,
     passkey,
     endpoint,
@@ -409,6 +416,13 @@ function movementAttack(
 }
 
 const withIds: Record<string, Attack> = {
+  "POST /periods/{periodId}/close": {
+    send: (as, id) =>
+      http().post(`/periods/${id}/close`).set("Cookie", as.cookie),
+    theirs: () => a.periodId,
+    answer: 404,
+    owner: 204,
+  },
   "PATCH /accounts/{id}": {
     send: (as, id) =>
       http()
@@ -917,6 +931,9 @@ beforeAll(async () => {
       select id::text as value from partnerships where id = ${a.partnershipId}
       union select id::text from members where partnership_id = ${a.partnershipId}
       union select id::text from projects where partnership_id = ${a.partnershipId}
+      union select pe.id::text from periods pe
+        join projects p on p.id = pe.project_id
+        where p.partnership_id = ${a.partnershipId}
       union select id::text from accounts where partnership_id = ${a.partnershipId}
       union select id::text from categories where partnership_id = ${a.partnershipId}
       union select id::text from activities where partnership_id = ${a.partnershipId}
@@ -988,10 +1005,9 @@ describe("isolation between partnerships", () => {
       select tablename::text as value from pg_tables where schemaname = 'public'
     `);
     expect(Object.keys(before).sort()).toEqual(tables.sort());
-    // An empty table would match anything. No route opens a period yet:
-    // the one that does must seed A's here.
+    // An empty table would match anything.
     const empty = Object.keys(before).filter((k) => before[k]!.length === 0);
-    expect(empty).toEqual(["periods"]);
+    expect(empty).toEqual([]);
     expect(after).toEqual(before);
   });
 

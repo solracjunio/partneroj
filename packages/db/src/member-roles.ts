@@ -2,7 +2,8 @@
 // so an admin changes it alone; a reader's role changes who votes and
 // takes a ballot (block 4).
 //
-// The admins' rows are the lock: changeRole holds every admin of the
+// Take the partnership lock before the admins' rows so period closing
+// sees a stable actor role. changeRole holds every admin of the
 // partnership FOR UPDATE, in id order, so two changes at once never
 // deadlock. The actor is one of them, so any two changes in a
 // partnership wait on each other; holding the member changed adds
@@ -15,6 +16,7 @@ import { and, asc, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import type { Database } from "./client.js";
 import { queueRoleChangeNotification } from "./jobs.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { MIN_ADMINS } from "./partnerships.js";
 import { activities, auditLog, members } from "./schema.js";
 
@@ -46,6 +48,7 @@ export async function changeRole(
   },
 ): Promise<RoleChange | null> {
   return db.transaction(async (tx) => {
+    await lockPartnership(tx, input.partnershipId);
     const ofPartnership = eq(members.partnershipId, input.partnershipId);
     await tx
       .select({ id: members.id })

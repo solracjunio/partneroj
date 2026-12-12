@@ -6,7 +6,9 @@ import type { PgBoss } from "pg-boss";
 import { listChoices } from "./accounts-categories.js";
 import type { Database } from "./client.js";
 import type { Transaction } from "./jobs.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
+import { isAccrualClosed } from "./project-periods.js";
 import { recordEntryIn, type Entry } from "./record-entry.js";
 import { categories, entries, projects, weights } from "./schema.js";
 
@@ -58,6 +60,7 @@ export type ExpenseRefusal =
   | "project-not-found"
   | "category-not-found"
   | "payer-without-weight"
+  | "period-closed"
   /** The payer already used this key for a different expense. */
   | "key-reused";
 
@@ -126,6 +129,11 @@ async function recordIn(
     const earlier = await findByKey(tx, payer.memberId, expense.idempotencyKey);
     if (earlier !== undefined) return sameExpense(earlier, expense);
   }
+  await lockPartnership(tx, payer.partnershipId);
+  if (expense.idempotencyKey !== undefined) {
+    const earlier = await findByKey(tx, payer.memberId, expense.idempotencyKey);
+    if (earlier !== undefined) return sameExpense(earlier, expense);
+  }
   const [project] = await tx
     .select({ id: projects.id })
     .from(projects)
@@ -165,6 +173,9 @@ async function recordIn(
       ),
     );
   if (weight === undefined) throw new ExpenseRefused("payer-without-weight");
+  if (await isAccrualClosed(tx, project.id, expense.occurredOn)) {
+    throw new ExpenseRefused("period-closed");
+  }
 
   return recordEntryIn(tx, boss, {
     projectId: project.id,

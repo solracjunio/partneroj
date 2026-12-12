@@ -14,6 +14,7 @@ import type { Transaction } from "./jobs.js";
 import { loadLedger, toDomainEntry, type EntryMovement } from "./ledger.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
+import { isAccrualClosed } from "./project-periods.js";
 import { recordEntryIn, type Entry } from "./record-entry.js";
 import { entries, projects } from "./schema.js";
 
@@ -24,6 +25,7 @@ export type AccountEntryRefusal =
   | "account-not-found"
   | "account-overdrawn"
   | "same-account"
+  | "period-closed"
   /** The author already used this key for a different entry. */
   | "key-reused";
 
@@ -156,6 +158,9 @@ async function recordIn(
     movement.fromAccountId === movement.toAccountId
   ) {
     throw new AccountEntryRefused("same-account");
+  }
+  if (await isAccrualClosed(tx, project.id, movement.accrualOn)) {
+    throw new AccountEntryRefused("period-closed");
   }
 
   const ledger = await loadLedger(tx, project.id);
