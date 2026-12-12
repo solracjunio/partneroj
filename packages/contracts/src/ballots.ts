@@ -2,13 +2,7 @@
 // listing, inspecting, and voting. Shared by the API and the web app.
 import { z } from "zod";
 
-import { amountCents, type MemberName } from "./expense.js";
-
-/** A money flow side: either a partner's pocket or a partnership account. */
-const flowSide = z.union([
-  z.strictObject({ memberId: z.uuid() }),
-  z.strictObject({ accountId: z.uuid() }),
-]);
+import { amountCents, flowSide, type MemberName } from "./expense.js";
 
 const proposedEntryBase = {
   amountCents,

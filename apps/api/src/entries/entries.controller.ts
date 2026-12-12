@@ -22,6 +22,13 @@ import {
   type NewAccountEntry,
   newAccountEntry,
   type NewExpense,
+  newIncome,
+  type NewIncome,
+  newInKindContribution,
+  type NewInKindContribution,
+  newReimbursement,
+  newTransfer,
+  type NewTransfer,
   type RecordedExpense,
   type RecordedReversal,
   reverseEntryBody,
@@ -29,6 +36,7 @@ import {
 } from "@partneroj/contracts";
 import {
   AccountEntryRefused,
+  type AccountMovement,
   closeDueBallotForEntry,
   currentProject,
   type Database,
@@ -48,6 +56,9 @@ import { JOB_QUEUE } from "../jobs/jobs.module.js";
 import { mayAddReceipt } from "../receipts/rules.js";
 import { isUuid } from "../validation/uuid.js";
 import { ZodBody } from "../validation/zod-body.pipe.js";
+
+type MovementBody = AccountMovement &
+  Omit<NewAccountEntry, "accountId" | "memberId">;
 
 @Controller()
 @UseGuards(SessionGuard)
@@ -185,7 +196,7 @@ export class EntriesController {
     @Body(new ZodBody(newAccountEntry)) body: NewAccountEntry,
     @Headers("idempotency-key") key: string | undefined,
   ): Promise<RecordedExpense> {
-    return this.recordOnAccount("contribution", member, body, key);
+    return this.recordMovement(member, { type: "contribution", ...body }, key);
   }
 
   /** "Retirada": a partner takes money out of an account, if it is covered. */
@@ -195,13 +206,48 @@ export class EntriesController {
     @Body(new ZodBody(newAccountEntry)) body: NewAccountEntry,
     @Headers("idempotency-key") key: string | undefined,
   ): Promise<RecordedExpense> {
-    return this.recordOnAccount("withdrawal", member, body, key);
+    return this.recordMovement(member, { type: "withdrawal", ...body }, key);
   }
 
-  private async recordOnAccount(
-    type: "contribution" | "withdrawal",
+  @Post("entries/incomes")
+  income(
+    @CurrentMember() member: SessionMember,
+    @Body(new ZodBody(newIncome)) body: NewIncome,
+    @Headers("idempotency-key") key: string | undefined,
+  ): Promise<RecordedExpense> {
+    return this.recordMovement(member, { type: "income", ...body }, key);
+  }
+
+  @Post("entries/in-kind-contributions")
+  contributeInKind(
+    @CurrentMember() member: SessionMember,
+    @Body(new ZodBody(newInKindContribution)) body: NewInKindContribution,
+    @Headers("idempotency-key") key: string | undefined,
+  ): Promise<RecordedExpense> {
+    return this.recordMovement(member, { type: "in-kind", ...body }, key);
+  }
+
+  @Post("entries/transfers")
+  transfer(
+    @CurrentMember() member: SessionMember,
+    @Body(new ZodBody(newTransfer)) body: NewTransfer,
+    @Headers("idempotency-key") key: string | undefined,
+  ): Promise<RecordedExpense> {
+    return this.recordMovement(member, { type: "transfer", ...body }, key);
+  }
+
+  @Post("entries/reimbursements")
+  reimburse(
+    @CurrentMember() member: SessionMember,
+    @Body(new ZodBody(newReimbursement)) body: NewAccountEntry,
+    @Headers("idempotency-key") key: string | undefined,
+  ): Promise<RecordedExpense> {
+    return this.recordMovement(member, { type: "reimbursement", ...body }, key);
+  }
+
+  private async recordMovement(
     member: SessionMember,
-    body: NewAccountEntry,
+    body: MovementBody,
     key: string | undefined,
   ): Promise<RecordedExpense> {
     // Plan section 2: a reader only follows.
@@ -210,18 +256,14 @@ export class EntriesController {
       throw new BadRequestException("invalid_idempotency_key");
     }
     try {
+      const { amountCents, ...movement } = body;
       const row = await recordAccountEntry(
         this.db,
         this.boss,
         { memberId: member.memberId, partnershipId: member.partnershipId },
         {
-          type,
-          projectId: body.projectId,
-          accountId: body.accountId,
-          memberId: body.memberId,
-          amount: BigInt(body.amountCents),
-          occurredOn: body.occurredOn,
-          description: body.description,
+          ...movement,
+          amount: BigInt(amountCents),
           idempotencyKey: key,
         },
       );

@@ -8,6 +8,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "./client.js";
 import type { Transaction } from "./jobs.js";
 import { loadLedger } from "./ledger.js";
+import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
 import { accounts, auditLog, categories, projects } from "./schema.js";
 
@@ -143,11 +144,16 @@ export async function archiveChoice(
   id: string,
 ): Promise<Choice> {
   return db.transaction(async (tx) => {
+    // Credits take the partnership lock too; read the balance after them.
+    if (kind === "account") await lockPartnership(tx, actor.partnershipId);
     const current = await lockOwn(tx, actor, kind, id);
     if (current.archivedAt !== null) return current;
     // A category is never a side of an entry, so its "balance" is always
     // zero: asking only for an account saves loading every ledger.
-    if (kind === "account" && (await accountBalance(tx, actor, id)) !== 0n) {
+    if (
+      kind === "account" &&
+      (await accountBalance(tx, actor, current.id)) !== 0n
+    ) {
       throw new ChoiceRefused("account-not-empty");
     }
     const changed = await update(tx, kind, id, { archivedAt: new Date() });

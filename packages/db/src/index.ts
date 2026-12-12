@@ -71,6 +71,7 @@ export {
   recordAccountEntry,
   type AccountEntry,
   type AccountEntryRefusal,
+  type AccountMovement,
 } from "./account-entries.js";
 export {
   EntryBallotRefused,

@@ -27,6 +27,19 @@ export const newExpense = z.object({
 
 export type NewExpense = z.infer<typeof newExpense>;
 
+/** Either a partner's pocket or a partnership account, not both. */
+export const flowSide = z.union([
+  z.strictObject({ memberId: z.uuid() }),
+  z.strictObject({ accountId: z.uuid() }),
+]);
+
+const accountEntryFields = {
+  projectId: z.uuid(),
+  amountCents,
+  occurredOn: z.iso.date(),
+  description: z.string().trim().max(200).optional(),
+};
+
 /**
  * A contribution (partner to account) or a withdrawal (account to partner),
  * plan section 3. Unlike an expense, the partner is a field: anyone who may
@@ -34,16 +47,33 @@ export type NewExpense = z.infer<typeof newExpense>;
  * project. The author is still the session.
  */
 export const newAccountEntry = z.object({
-  projectId: z.uuid(),
+  ...accountEntryFields,
   accountId: z.uuid(),
   memberId: z.uuid(),
-  amountCents,
-  /** When the money moved, as YYYY-MM-DD. */
-  occurredOn: z.iso.date(),
-  description: z.string().trim().max(200).optional(),
 });
 
 export type NewAccountEntry = z.infer<typeof newAccountEntry>;
+
+export const newReimbursement = z.strictObject(newAccountEntry.shape);
+
+export const newIncome = z.strictObject({
+  ...accountEntryFields,
+  to: flowSide,
+});
+export type NewIncome = z.infer<typeof newIncome>;
+
+export const newInKindContribution = z.strictObject({
+  ...accountEntryFields,
+  memberId: z.uuid(),
+});
+export type NewInKindContribution = z.infer<typeof newInKindContribution>;
+
+export const newTransfer = z.strictObject({
+  ...accountEntryFields,
+  fromAccountId: z.uuid(),
+  toAccountId: z.uuid(),
+});
+export type NewTransfer = z.infer<typeof newTransfer>;
 
 /**
  * The header with the phone's key for one draft: a save sent again with

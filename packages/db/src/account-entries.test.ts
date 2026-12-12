@@ -1,7 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { archiveChoice, createChoice } from "./accounts-categories.js";
+import {
+  archiveChoice,
+  ChoiceRefused,
+  createChoice,
+} from "./accounts-categories.js";
 import {
   AccountEntryRefused,
   type AccountEntry,
@@ -283,6 +287,42 @@ describe("recordAccountEntry", () => {
     const s = await seed();
     await archiveChoice(app.db, s.ana, "account", s.accountId);
     expect(await refusal(put(s))).toBe("account-not-found");
+  });
+
+  it("refuses to archive an account after a concurrent credit commits", async () => {
+    const s = await seed();
+    let pending: Promise<string> | undefined;
+    await t.db.transaction(async (tx) => {
+      await lockPartnership(tx, s.partnershipId);
+      pending = archiveChoice(
+        app.db,
+        s.ana,
+        "account",
+        s.accountId.toUpperCase(),
+      ).then(
+        () => "archived",
+        (error: unknown) => {
+          if (error instanceof ChoiceRefused) return error.reason;
+          throw error;
+        },
+      );
+      const first = await Promise.race([
+        pending,
+        waitForALockWait(t).then(() => "waiting"),
+      ]);
+      expect(first).toBe("waiting");
+      await tx.insert(entries).values({
+        projectId: s.projectId,
+        type: "income",
+        amount: 4000n,
+        occurredOn: "2027-01-12",
+        accrualOn: "2027-01-12",
+        toAccountId: s.accountId,
+        authorId: s.ana.memberId,
+        source: "app",
+      });
+    });
+    expect(await pending).toBe("account-not-empty");
   });
 
   it("returns the same entry for the same key, and refuses a different one", async () => {

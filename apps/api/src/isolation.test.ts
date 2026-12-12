@@ -64,6 +64,7 @@ interface Side {
   projectId: string;
   categoryId: string;
   accountId: string;
+  reserveId: string;
   entryId: string;
   ballotId: string;
   openBallotEntries: {
@@ -175,6 +176,12 @@ async function seed(mark: string): Promise<Side> {
     "account",
     `${mark} caixa`,
   );
+  const reserve = await createChoice(
+    conn.db,
+    { memberId: adminId, partnershipId },
+    "account",
+    `${mark} reserva`,
+  );
   const [categoryId] = await rows(
     sql`select id as value from categories where partnership_id = ${partnershipId}`,
   );
@@ -252,17 +259,18 @@ async function seed(mark: string): Promise<Side> {
     sql`select id as value from audit_log where partnership_id = ${partnershipId} order by id desc limit 1`,
   );
 
-  // Money in the account, so the owner's withdrawal below is accepted.
+  // Enough funds for the owner's withdrawals, reimbursements and transfers.
   await http()
     .post("/entries/contributions")
     .set("Cookie", cookie)
-    .send(
-      accountEntry({
+    .send({
+      ...accountEntry({
         projectId: ids.projectId,
         accountId: account.id,
         memberId: adminId,
       }),
-    )
+      amountCents: "10000",
+    })
     .expect(201);
 
   return {
@@ -273,6 +281,7 @@ async function seed(mark: string): Promise<Side> {
     otherId,
     ...ids,
     accountId: account.id,
+    reserveId: reserve.id,
     entryId,
     ballotId,
     openBallotEntries,
@@ -375,6 +384,28 @@ interface Attack {
   theirs: () => string;
   answer: number;
   owner: number;
+}
+
+function movementAttack(
+  route: string,
+  theirs: () => string,
+  fields: (as: Side, id: string) => object,
+): Attack {
+  return {
+    send: (as, id) =>
+      http()
+        .post(`/entries/${route}`)
+        .set("Cookie", as.cookie)
+        .send({
+          projectId: as.projectId,
+          amountCents: "1000",
+          occurredOn: "2027-01-12",
+          ...fields(as, id),
+        }),
+    theirs,
+    answer: 422,
+    owner: 201,
+  };
 }
 
 const withIds: Record<string, Attack> = {
@@ -652,6 +683,69 @@ const withIds: Record<string, Attack> = {
     answer: 422,
     owner: 201,
   },
+  "POST /entries/incomes (projectId)": movementAttack(
+    "incomes",
+    () => a.projectId,
+    (as, id) => ({ projectId: id, to: { accountId: as.accountId } }),
+  ),
+  "POST /entries/incomes (to.accountId)": movementAttack(
+    "incomes",
+    () => a.accountId,
+    (_as, id) => ({ to: { accountId: id } }),
+  ),
+  "POST /entries/incomes (to.memberId)": movementAttack(
+    "incomes",
+    () => a.otherId,
+    (_as, id) => ({ to: { memberId: id } }),
+  ),
+  "POST /entries/in-kind-contributions (projectId)": movementAttack(
+    "in-kind-contributions",
+    () => a.projectId,
+    (as, id) => ({ projectId: id, memberId: as.adminId }),
+  ),
+  "POST /entries/in-kind-contributions (memberId)": movementAttack(
+    "in-kind-contributions",
+    () => a.otherId,
+    (_as, id) => ({ memberId: id }),
+  ),
+  "POST /entries/transfers (projectId)": movementAttack(
+    "transfers",
+    () => a.projectId,
+    (as, id) => ({
+      projectId: id,
+      fromAccountId: as.accountId,
+      toAccountId: as.reserveId,
+    }),
+  ),
+  "POST /entries/transfers (fromAccountId)": movementAttack(
+    "transfers",
+    () => a.accountId,
+    (as, id) => ({ fromAccountId: id, toAccountId: as.reserveId }),
+  ),
+  "POST /entries/transfers (toAccountId)": movementAttack(
+    "transfers",
+    () => a.reserveId,
+    (as, id) => ({ fromAccountId: as.accountId, toAccountId: id }),
+  ),
+  "POST /entries/reimbursements (projectId)": movementAttack(
+    "reimbursements",
+    () => a.projectId,
+    (as, id) => ({
+      projectId: id,
+      accountId: as.accountId,
+      memberId: as.adminId,
+    }),
+  ),
+  "POST /entries/reimbursements (accountId)": movementAttack(
+    "reimbursements",
+    () => a.accountId,
+    (as, id) => ({ accountId: id, memberId: as.adminId }),
+  ),
+  "POST /entries/reimbursements (memberId)": movementAttack(
+    "reimbursements",
+    () => a.otherId,
+    (as, id) => ({ accountId: as.accountId, memberId: id }),
+  ),
   // A cursor or a mark with another's id is ignored, not refused.
   "GET /activities": {
     send: (as, id) =>
