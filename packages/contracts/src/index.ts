@@ -14,6 +14,7 @@ export {
   ballotsQuery,
   castVoteBody,
   openEntryBallotBody,
+  openMemberBallotBody,
   proposedEntry,
   type BallotDetails,
   type BallotElector,
@@ -30,7 +31,9 @@ export {
   type BallotTally,
   type BallotVoteChoice,
   type CastVoteBody,
+  type MemberBallotCandidate,
   type OpenEntryBallotBody,
+  type OpenMemberBallotBody,
   type OpenedBallot,
   type ProposedEntry,
 } from "./ballots.js";

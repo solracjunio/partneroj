@@ -13,6 +13,10 @@ import { formatCents } from "./money";
 
 /** "Arquivar o lançamento de R$ 150,00 em Material". */
 export function ballotTitle(ballot: BallotSummary): string {
+  if (ballot.targetMember != null && ballot.proposedRole != null) {
+    const role = ballot.proposedRole === "partner" ? "sócio" : "leitor";
+    return `Tornar ${ballot.targetMember.name} ${role}`;
+  }
   if (ballot.entry === null) return "Votação";
   const amount = `R$ ${formatCents(ballot.entry.amountCents.replace(/^-/, ""))}`;
   const where =
@@ -31,6 +35,9 @@ const outcomeLabel: Record<BallotOutcome, string> = {
 const outcomeWhy: Record<BallotOutcomeReason, string> = {
   "account-archived": "A conta foi arquivada antes de aplicar o resultado.",
   "account-overdrawn": "Aplicar o resultado deixaria a conta negativa.",
+  "member-role-changed": "O papel do membro já mudou desde a abertura.",
+  "too-few-admins":
+    "A sociedade precisa manter pelo menos dois administradores.",
 };
 
 /** "Aprovada", "Prejudicada" …; null while the ballot is open. */

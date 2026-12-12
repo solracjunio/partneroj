@@ -16,6 +16,8 @@ const routes = {
 const open = (overrides: Partial<BallotDetails> = {}): BallotDetails => ({
   id,
   kind: "entry",
+  targetMember: null,
+  proposedRole: null,
   entryId: "e1",
   entry: {
     id: "e1",
@@ -59,6 +61,35 @@ afterEach(() => {
 });
 
 describe("BallotPage", () => {
+  it("shows the frozen member proposal and why it had no effect", async () => {
+    fakeServer({
+      [routes.ballot]: {
+        status: 200,
+        body: open({
+          kind: "member",
+          entryId: null,
+          entry: null,
+          proposal: null,
+          targetMember: { id: "m2", name: "Beto" },
+          proposedRole: "reader",
+          outcome: "no-effect",
+          outcomeReason: "too-few-admins",
+          canVote: false,
+          status: "closed",
+        }),
+      },
+    });
+    render(<BallotPage id={id} />);
+    expect(
+      await screen.findByRole("heading", { name: "Tornar Beto leitor" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "A sociedade precisa manter pelo menos dois administradores.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("shows what is proposed, why and who votes", async () => {
     fakeServer({ [routes.ballot]: { status: 200, body: open() } });
     render(<BallotPage id={id} />);

@@ -276,6 +276,23 @@ describe("one ballot per entry", () => {
   });
 });
 
+describe("one open ballot per target member", () => {
+  it("refuses duplicates while open and accepts a new ballot after closing", async () => {
+    const s = await seed();
+    const values = entryBallot(s, {
+      kind: "member",
+      targetMemberId: s.c,
+      entryId: null,
+      proposal: null,
+    });
+    const insert = () => t.db.insert(ballots).values(values);
+    const [first] = await insert().returning({ id: ballots.id });
+    expect(await pgErrorCode(insert())).toBe("23505");
+    await close(first!.id, "rejected");
+    expect(await pgErrorCode(insert())).toBe("no error");
+  });
+});
+
 // SQLSTATE 23001 restrict_violation, raised by refuse_ballot_change().
 describe("a ballot's record never changes", () => {
   it("refuses changing a recorded outcome, or reopening it", async () => {

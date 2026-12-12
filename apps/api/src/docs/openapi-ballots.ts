@@ -5,6 +5,7 @@ import {
   ballotsQuery,
   castVoteBody,
   openEntryBallotBody,
+  openMemberBallotBody,
 } from "@partneroj/contracts";
 
 import {
@@ -44,6 +45,35 @@ export function ballotRoutes(): OpenApiDocument["paths"] {
         },
       },
     },
+    "/members/ballot-candidates": {
+      get: {
+        summary: "List candidates for a member ballot",
+        description: `Only voting members may list the partnership roster for a ballot. No access or invitation data is included. ${noStore}`,
+        tags: ["Ballots"],
+        responses: {
+          "200": { description: "An array of members with `id`, `name`, and `role`." },
+          ...unauthorized,
+          "403": { description: "`not-voter`." },
+        },
+      },
+    },
+    "/members/{memberId}/ballots": {
+      post: {
+        summary: "Open a ballot on a member",
+        description: "Admins and partners can open one ballot per member at a time. The target's role at opening determines the proposal; the ballot requires an absolute majority of the frozen electorate.",
+        tags: ["Ballots"],
+        parameters: [id("memberId", "A member of the partnership.")],
+        requestBody: json(openMemberBallotBody),
+        responses: {
+          "201": { description: "`id` and `closesAt` (ISO timestamp)." },
+          ...badBody,
+          ...unauthorized,
+          "403": { description: "`not-voter`." },
+          "404": { description: "`member-not-found`." },
+          "409": { description: "`ballot-open`." },
+        },
+      },
+    },
     "/ballots": {
       get: {
         summary: "List ballots",
@@ -53,7 +83,7 @@ export function ballotRoutes(): OpenApiDocument["paths"] {
         responses: {
           "200": {
             description:
-              "`items` (each with `status`, `outcome`, `tally`, `myVote`, `canVote`, and entry summary) and `next`, the `before` cursor of the next page or null.",
+              "`items` (each with `status`, `outcome`, `tally`, `myVote`, `canVote`, and the entry summary or `targetMember` and `proposedRole`), `canOpenMemberBallot`, and `next`, the next page cursor or null.",
           },
           "400": { description: "Invalid `status` or `before` query parameter." },
           ...unauthorized,
@@ -69,7 +99,7 @@ export function ballotRoutes(): OpenApiDocument["paths"] {
         responses: {
           "200": {
             description:
-              "The ballot, its tally, frozen `electorate`, `proposedEntry` (if correcting), `myVote`, and `canVote`.",
+              "The ballot, its tally, frozen `electorate`, `proposedEntry` (if correcting), `targetMember` and `proposedRole` (for member ballots), `myVote`, and `canVote`.",
           },
           ...unauthorized,
           "404": { description: "`ballot-not-found`." },

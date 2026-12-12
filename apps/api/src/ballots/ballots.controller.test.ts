@@ -551,6 +551,211 @@ describe("final settlement", () => {
   });
 });
 
+describe("member ballots API", () => {
+  it("opens one majority ballot on a reader and snapshots the proposal", async () => {
+    const s = await seed();
+    const other = await seed("Outra sociedade");
+    const partnerCookie = await signIn(s.ana);
+    await http()
+      .get("/members/ballot-candidates")
+      .set("Cookie", s.leoCookie)
+      .expect(403);
+    const candidates = await http()
+      .get("/members/ballot-candidates")
+      .set("Cookie", partnerCookie)
+      .expect(200);
+    expect(candidates.body).toEqual([
+      { id: s.ana, name: "Ana", role: "partner" },
+      { id: s.joao, name: "João", role: "admin" },
+      { id: s.leo, name: "Leo", role: "reader" },
+      { id: s.maria, name: "Maria", role: "admin" },
+    ]);
+    await http()
+      .post(`/members/${other.leo}/ballots`)
+      .set("Cookie", partnerCookie)
+      .send({ reason: "Outra sociedade" })
+      .expect(404);
+    const open = (cookie: string) =>
+      http()
+        .post(`/members/${s.leo}/ballots`)
+        .set("Cookie", cookie)
+        .send({ reason: "  Entrada do Leo  " });
+    await open(s.leoCookie).expect(403);
+    const results = await Promise.all([
+      open(partnerCookie),
+      open(s.joaoCookie),
+    ]);
+    expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const { id } = results.find(({ status }) => status === 201)!.body as {
+      id: string;
+    };
+    const details = await http()
+      .get(`/ballots/${id}`)
+      .set("Cookie", s.leoCookie)
+      .expect(200);
+    expect(details.body).toMatchObject({
+      kind: "member",
+      targetMember: { id: s.leo, name: "Leo" },
+      proposedRole: "partner",
+      proposal: null,
+      rule: "majority",
+      reason: "Entrada do Leo",
+      tally: { electorate: 3 },
+      canVote: false,
+    });
+  });
+
+  it("keeps the original promotion in history and reopens with a removal proposal", async () => {
+    const s = await seed();
+    const open = async () => {
+      const response = await http()
+        .post(`/members/${s.leo}/ballots`)
+        .set("Cookie", s.joaoCookie)
+        .send({ reason: "Reavaliar o papel" })
+        .expect(201);
+      return (response.body as { id: string }).id;
+    };
+    const original = await open();
+    for (const cookie of [s.joaoCookie, s.mariaCookie]) {
+      await http()
+        .post(`/ballots/${original}/votes`)
+        .set("Cookie", cookie)
+        .send({ vote: "yes" })
+        .expect(204);
+    }
+    const next = await open();
+    const detail = (id: string) =>
+      http().get(`/ballots/${id}`).set("Cookie", s.leoCookie).expect(200);
+    expect((await detail(original)).body).toMatchObject({
+      outcome: "approved",
+      proposedRole: "partner",
+      tally: { electorate: 3 },
+      canVote: false,
+    });
+    expect((await detail(next)).body).toMatchObject({
+      status: "open",
+      proposedRole: "reader",
+      tally: { electorate: 4 },
+      canVote: true,
+    });
+    const changes = await conn.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.entityId, s.leo));
+    expect(
+      changes.filter(({ action }) => action === "member.role_change"),
+    ).toEqual([
+      expect.objectContaining({
+        actorId: null,
+        before: { role: "reader" },
+        after: { role: "partner" },
+      }),
+    ]);
+  });
+
+  it("closes an expired member ballot once when opening its replacement", async () => {
+    const s = await seed();
+    const [expired] = await conn.db
+      .insert(ballots)
+      .values({
+        partnershipId: s.partnershipId,
+        kind: "member",
+        targetMemberId: s.leo,
+        rule: "majority",
+        openedBy: s.joao,
+        reason: "Sem votos",
+        openedAt: new Date("2026-01-01T12:00:00Z"),
+        closesAt: new Date("2026-01-08T12:00:00Z"),
+      })
+      .returning({ id: ballots.id });
+    await conn.db.insert(ballotVoters).values(
+      [s.joao, s.maria, s.ana].map((memberId) => ({
+        ballotId: expired!.id,
+        memberId,
+      })),
+    );
+    await http()
+      .post(`/members/${s.leo}/ballots`)
+      .set("Cookie", s.joaoCookie)
+      .send({ reason: "Nova proposta" })
+      .expect(201);
+    for (const cookie of [s.joaoCookie, s.leoCookie]) {
+      const detail = await http()
+        .get(`/ballots/${expired!.id}`)
+        .set("Cookie", cookie)
+        .expect(200);
+      expect(detail.body).toMatchObject({
+        outcome: "rejected",
+        proposedRole: "partner",
+      });
+    }
+    const audit = await conn.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.entityId, expired!.id));
+    expect(
+      audit.filter(({ action }) => action === "ballot.close"),
+    ).toHaveLength(1);
+  });
+
+  it("serializes simultaneous removals and leaves two administrators", async () => {
+    const s = await seed();
+    await http()
+      .post(`/members/${s.ana}/role`)
+      .set("Cookie", s.joaoCookie)
+      .send({ role: "admin" })
+      .expect(204);
+    const anaCookie = await signIn(s.ana);
+    const open = async (target: string) => {
+      const res = await http()
+        .post(`/members/${target}/ballots`)
+        .set("Cookie", anaCookie)
+        .send({ reason: "Trocar o papel" })
+        .expect(201);
+      return (res.body as { id: string }).id;
+    };
+    const vote = (id: string, cookie: string) =>
+      http()
+        .post(`/ballots/${id}/votes`)
+        .set("Cookie", cookie)
+        .send({ vote: "yes" })
+        .expect(204);
+    const [onJoao, onMaria] = await Promise.all([open(s.joao), open(s.maria)]);
+    await vote(onJoao, anaCookie);
+    await vote(onMaria, anaCookie);
+    await Promise.all([
+      vote(onJoao, s.joaoCookie),
+      vote(onMaria, s.mariaCookie),
+    ]);
+
+    const closed = await http()
+      .get("/ballots?status=closed")
+      .set("Cookie", anaCookie)
+      .expect(200);
+    const { items } = closed.body as BallotsResponse;
+    expect(items).toHaveLength(2);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          outcome: "approved",
+          proposedRole: "reader",
+        }),
+        expect.objectContaining({
+          outcome: "no-effect",
+          outcomeReason: "too-few-admins",
+          proposedRole: "reader",
+        }),
+      ]),
+    );
+    const roster = await conn.db
+      .select({ role: members.role })
+      .from(members)
+      .where(eq(members.partnershipId, s.partnershipId));
+    expect(roster.filter(({ role }) => role === "admin")).toHaveLength(2);
+    expect(roster.filter(({ role }) => role === "reader")).toHaveLength(2);
+  });
+});
+
 describe("ballots API", () => {
   it("opens, lists, inspects, and votes on an entry ballot until approval applies it", async () => {
     const s = await seed("Fluxo Completo");

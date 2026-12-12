@@ -10,8 +10,10 @@ import type {
   EntryDetails,
   Feed,
   MarkRead,
+  MemberBallotCandidate,
   OpenedBallot,
   OpenEntryBallotBody,
+  OpenMemberBallotBody,
   NewExpense,
   ProjectBalances,
   RecordedExpense,
@@ -263,6 +265,20 @@ export const api = {
   openBallot: (entryId: string, body: OpenEntryBallotBody) =>
     call(
       `/entries/${encodeURIComponent(entryId)}/ballots`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      json<OpenedBallot>,
+    ),
+
+  memberBallotCandidates: () =>
+    call("/members/ballot-candidates", {}, json<MemberBallotCandidate[]>),
+
+  openMemberBallot: (memberId: string, body: OpenMemberBallotBody) =>
+    call(
+      `/members/${encodeURIComponent(memberId)}/ballots`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

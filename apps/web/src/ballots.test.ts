@@ -6,6 +6,8 @@ import { ballotTitle, outcomeText, tallyText } from "./ballots";
 const ballot = (overrides: Partial<BallotSummary> = {}): BallotSummary => ({
   id: "b1",
   kind: "entry",
+  targetMember: null,
+  proposedRole: null,
   entryId: "e1",
   entry: {
     id: "e1",

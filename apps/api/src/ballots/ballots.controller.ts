@@ -145,6 +145,8 @@ function toSummary(row: BallotSummaryRow): BallotSummary {
             category: row.entry.category,
             description: row.entry.description,
           },
+    targetMember: row.targetMember,
+    proposedRole: row.proposedRole,
     proposal: row.proposal,
     rule: row.rule,
     reason: row.reason,
@@ -274,7 +276,11 @@ export class BallotsController {
       before: query.before,
       limit: BALLOTS_PAGE_SIZE,
     });
-    return { items: page.rows.map(toSummary), next: page.next };
+    return {
+      items: page.rows.map(toSummary),
+      next: page.next,
+      canOpenMemberBallot: member.role !== "reader",
+    };
   }
 
   @Get("ballots/:ballotId")

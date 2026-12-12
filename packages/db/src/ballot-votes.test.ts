@@ -237,6 +237,44 @@ describe("castVote", () => {
     expect(await vote(majority, majority.caio, "no")).toBe("ballot-closed");
   });
 
+  it("promotes a reader after an absolute majority approves", async () => {
+    const s = await seed({ rule: "unanimity" });
+    const openedAt = new Date(Date.now() - DAY_MS);
+    const [ballot] = await t.db
+      .insert(ballots)
+      .values({
+        partnershipId: s.partnershipId,
+        kind: "member",
+        targetMemberId: s.davi.memberId,
+        rule: "majority",
+        openedBy: s.bruno.memberId,
+        reason: "Promover o Davi",
+        openedAt,
+        closesAt: new Date(openedAt.getTime() + 7 * DAY_MS),
+      })
+      .returning();
+    await t.db.insert(ballotVoters).values(
+      [s.ana, s.bruno, s.caio].map(({ memberId }) => ({
+        ballotId: ballot!.id,
+        memberId,
+      })),
+    );
+    const approve = (actor: typeof s.ana) =>
+      castVote(app.db, boss, actor, { ballotId: ballot!.id, vote: "yes" });
+    await approve(s.ana);
+    await approve(s.bruno);
+    const [target] = await t.db
+      .select({ role: members.role })
+      .from(members)
+      .where(eq(members.id, s.davi.memberId));
+    expect(target?.role).toBe("partner");
+    const [closed] = await t.db
+      .select({ outcome: ballots.outcome })
+      .from(ballots)
+      .where(eq(ballots.id, ballot!.id));
+    expect(closed?.outcome).toBe("approved");
+  });
+
   it("refuses after the deadline", async () => {
     const s = await seed();
     const [late] = await t.db

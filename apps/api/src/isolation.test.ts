@@ -828,6 +828,16 @@ const withIds: Record<string, Attack> = {
     answer: 404,
     owner: 204,
   },
+  "POST /members/{memberId}/ballots": {
+    send: (as, id) =>
+      http()
+        .post(`/members/${id}/ballots`)
+        .set("Cookie", as.cookie)
+        .send({ reason: "Reassess membership" }),
+    theirs: () => a.partnerId,
+    answer: 404,
+    owner: 201,
+  },
   // Last: it ends the member's access.
   "POST /members/{memberId}/access/revoke": {
     send: (as, id) =>
@@ -843,6 +853,11 @@ const sessionOnly: Record<string, () => PromiseLike<request.Response>> = {
   "GET /me": () => http().get("/me").set("Cookie", b.cookie).expect(200),
   "GET /members": () =>
     http().get("/members").set("Cookie", b.cookie).expect(200),
+  "GET /members/ballot-candidates": () =>
+    http()
+      .get("/members/ballot-candidates")
+      .set("Cookie", b.cookie)
+      .expect(200),
   "GET /accounts": () =>
     http()
       .get("/accounts?archived=include")

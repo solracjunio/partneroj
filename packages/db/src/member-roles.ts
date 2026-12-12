@@ -15,10 +15,66 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import type { Database } from "./client.js";
-import { queueRoleChangeNotification } from "./jobs.js";
+import { queueRoleChangeNotification, type Transaction } from "./jobs.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { MIN_ADMINS } from "./partnerships.js";
 import { activities, auditLog, members } from "./schema.js";
+
+/** Acquires the admin locks after the caller has locked the partnership. */
+async function lockAdmins(tx: Transaction, partnershipId: string) {
+  const adminsOf = and(
+    eq(members.partnershipId, partnershipId),
+    eq(members.role, "admin"),
+  );
+  await tx
+    .select({ id: members.id })
+    .from(members)
+    .where(adminsOf)
+    .orderBy(asc(members.id))
+    .for("update");
+  return tx.select({ id: members.id }).from(members).where(adminsOf);
+}
+
+export function memberBallotRole(
+  targetWasVoter: boolean,
+): "partner" | "reader" {
+  return targetWasVoter ? "reader" : "partner";
+}
+
+/** Applies the frozen direction under the partnership lock; never toggles. */
+export async function applyMemberBallotRole(
+  tx: Transaction,
+  partnershipId: string,
+  memberId: string,
+  role: ReturnType<typeof memberBallotRole>,
+): Promise<"member-role-changed" | "too-few-admins" | null> {
+  const admins = await lockAdmins(tx, partnershipId);
+  const [member] = await tx
+    .select({ role: members.role })
+    .from(members)
+    .where(
+      and(eq(members.partnershipId, partnershipId), eq(members.id, memberId)),
+    );
+  if (
+    member === undefined ||
+    (member.role === "reader") !== (role === "partner")
+  ) {
+    return "member-role-changed";
+  }
+  if (member.role === "admin" && admins.length <= MIN_ADMINS) {
+    return "too-few-admins";
+  }
+  await tx.update(members).set({ role }).where(eq(members.id, memberId));
+  await tx.insert(auditLog).values({
+    partnershipId,
+    actorId: null,
+    action: "member.role_change",
+    entityId: memberId,
+    before: { role: member.role },
+    after: { role },
+  });
+  return null;
+}
 
 export type RoleChange =
   | "changed"
@@ -50,20 +106,7 @@ export async function changeRole(
   return db.transaction(async (tx) => {
     await lockPartnership(tx, input.partnershipId);
     const ofPartnership = eq(members.partnershipId, input.partnershipId);
-    await tx
-      .select({ id: members.id })
-      .from(members)
-      .where(and(ofPartnership, eq(members.role, "admin")))
-      // No test tells this from no order: today both changes scan the
-      // table the same way and meet the rows in the same order anyway. The
-      // order keeps holding if the plan changes (an index, say).
-      .orderBy(asc(members.id))
-      .for("update");
-
-    const admins = await tx
-      .select({ id: members.id })
-      .from(members)
-      .where(and(ofPartnership, eq(members.role, "admin")));
+    const admins = await lockAdmins(tx, input.partnershipId);
     if (!admins.some((a) => a.id === input.actorId)) return "not-admin";
     const [member] = await tx
       .select({ id: members.id, role: members.role })

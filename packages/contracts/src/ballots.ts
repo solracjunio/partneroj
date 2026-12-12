@@ -78,6 +78,16 @@ export const openEntryBallotBody = z.object({
 
 export type OpenEntryBallotBody = z.infer<typeof openEntryBallotBody>;
 
+export const openMemberBallotBody = z.strictObject({
+  reason: openEntryBallotBody.shape.reason,
+});
+
+export type OpenMemberBallotBody = z.infer<typeof openMemberBallotBody>;
+
+export interface MemberBallotCandidate extends MemberName {
+  role: "admin" | "partner" | "reader";
+}
+
 export interface OpenedBallot {
   id: string;
   /** When the ballot closes, as an ISO timestamp. */
@@ -103,7 +113,11 @@ export type BallotRule = "majority" | "unanimity";
 export type BallotKind = "entry" | "member";
 export type BallotProposalKind = "archive" | "correct";
 export type BallotOutcome = "approved" | "rejected" | "moot" | "no-effect";
-export type BallotOutcomeReason = "account-archived" | "account-overdrawn";
+export type BallotOutcomeReason =
+  | "account-archived"
+  | "account-overdrawn"
+  | "member-role-changed"
+  | "too-few-admins";
 export type BallotVoteChoice = "yes" | "no";
 
 export interface BallotTally {
@@ -126,6 +140,8 @@ export interface BallotSummary {
   kind: BallotKind;
   entryId: string | null;
   entry: BallotEntrySummary | null;
+  targetMember: MemberName | null;
+  proposedRole: "partner" | "reader" | null;
   proposal: BallotProposalKind | null;
   rule: BallotRule;
   reason: string;
@@ -144,6 +160,7 @@ export interface BallotSummary {
 
 export interface BallotsResponse {
   items: BallotSummary[];
+  canOpenMemberBallot: boolean;
   /** The `before` cursor of the next page, or null on the last page. */
   next: string | null;
 }

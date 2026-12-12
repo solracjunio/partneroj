@@ -1,6 +1,7 @@
 import type { BallotSummary } from "@partneroj/contracts";
 import { useEffect, useState } from "react";
 
+import { MemberBallotForm } from "./MemberBallotForm";
 import { api, type Failure } from "./api";
 import {
   ballotTitle,
@@ -20,6 +21,7 @@ export function BallotsPage() {
   const [next, setNext] = useState<string | null>(null);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [loading, setLoading] = useState(true);
+  const [canOpenMemberBallot, setCanOpenMemberBallot] = useState(false);
 
   async function load(before?: string) {
     setLoading(true);
@@ -34,6 +36,7 @@ export function BallotsPage() {
     if (opened !== null) {
       if (!opened.ok) return setProblem(opened.failure);
       setOpen(opened.value.items);
+      setCanOpenMemberBallot(opened.value.canOpenMemberBallot);
     }
     if (!past.ok) return setProblem(past.failure);
     setClosed((shown) =>
@@ -53,6 +56,7 @@ export function BallotsPage() {
         <a href="/">← Voltar ao início</a>
       </p>
       <h1>Votações</h1>
+      {canOpenMemberBallot && <MemberBallotForm />}
 
       {problem !== null && (
         <div className="actions">
