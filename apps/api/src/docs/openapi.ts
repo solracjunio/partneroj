@@ -15,6 +15,10 @@ import {
   markRead,
   newAccountEntry,
   newExpense,
+  newIncome,
+  newInKindContribution,
+  newReimbursement,
+  newTransfer,
   pushSubscription,
   reverseEntryBody,
 } from "@partneroj/contracts";
@@ -30,6 +34,7 @@ import {
   noStore,
   open,
   type OpenApiDocument,
+  type Operation,
   query,
   schema,
   unauthorized,
@@ -46,6 +51,40 @@ export const SCALAR_URL =
   "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.76.4/dist/browser/standalone.js";
 export const SCALAR_INTEGRITY =
   "sha384-hwB9WroDTpZaI38gr+u9CXA6ksz5gUYgD2GxXazKl/agT1L2GWUiRFWGJYNiFu4Q";
+
+function recordMovement(
+  summary: string,
+  description: string,
+  body: Parameters<typeof json>[0],
+  refusals: string,
+): { post: Operation } {
+  return {
+    post: {
+      summary,
+      description: `${description} The author is whoever is signed in. Replaying the same request with the same \`${idempotencyKeyHeader}\` returns the entry already recorded.`,
+      tags: ["Entries"],
+      parameters: [
+        {
+          name: idempotencyKeyHeader,
+          in: "header",
+          description: "The phone's key for this draft.",
+          schema: schema(idempotencyKey),
+        },
+      ],
+      requestBody: json(body),
+      responses: {
+        "201": { description: "`id`, `amountCents`, `occurredOn`." },
+        "400": { description: "Invalid body or idempotency key." },
+        ...unauthorized,
+        "403": { description: "A reader." },
+        "409": {
+          description: "`key-reused`: the key came with a different entry.",
+        },
+        "422": { description: `\`project-not-found\`, ${refusals}.` },
+      },
+    },
+  };
+}
 
 export function openApiDocument(): OpenApiDocument {
   return {
@@ -135,66 +174,42 @@ export function openApiDocument(): OpenApiDocument {
           },
         },
       },
-      "/entries/contributions": {
-        post: {
-          summary: "Record a contribution",
-          description: `A partner puts money into a partnership account. The author is whoever is signed in; the partner may be someone else, with a weight in the project. Sent again with the same \`${idempotencyKeyHeader}\`, it returns the entry already recorded.`,
-          tags: ["Entries"],
-          parameters: [
-            {
-              name: idempotencyKeyHeader,
-              in: "header",
-              description: "The phone's key for this draft.",
-              schema: schema(idempotencyKey),
-            },
-          ],
-          requestBody: json(newAccountEntry),
-          responses: {
-            "201": { description: "`id`, `amountCents`, `occurredOn`." },
-            ...badBody,
-            ...unauthorized,
-            "403": { description: "A reader." },
-            "409": {
-              description:
-                "`key-reused`: the key came with a different entry.",
-            },
-            "422": {
-              description:
-                "`project-not-found`, `account-not-found` (another partnership's, or archived), `member-without-weight`.",
-            },
-          },
-        },
-      },
-      "/entries/withdrawals": {
-        post: {
-          summary: "Record a withdrawal",
-          description: `A partner takes money out of a partnership account, while it stays at zero or more. The author is whoever is signed in; the partner may be someone else. Sent again with the same \`${idempotencyKeyHeader}\`, it returns the entry already recorded.`,
-          tags: ["Entries"],
-          parameters: [
-            {
-              name: idempotencyKeyHeader,
-              in: "header",
-              description: "The phone's key for this draft.",
-              schema: schema(idempotencyKey),
-            },
-          ],
-          requestBody: json(newAccountEntry),
-          responses: {
-            "201": { description: "`id`, `amountCents`, `occurredOn`." },
-            ...badBody,
-            ...unauthorized,
-            "403": { description: "A reader." },
-            "409": {
-              description:
-                "`key-reused`: the key came with a different entry.",
-            },
-            "422": {
-              description:
-                "`project-not-found`, `account-not-found` (another partnership's, or archived), `member-without-weight`, `account-overdrawn`.",
-            },
-          },
-        },
-      },
+      "/entries/contributions": recordMovement(
+        "Record a contribution",
+        "A partner with a weight in the project puts money into an active partnership account.",
+        newAccountEntry,
+        "`account-not-found`, `member-without-weight`, `account-overdrawn`",
+      ),
+      "/entries/withdrawals": recordMovement(
+        "Record a withdrawal",
+        "A partner with a weight in the project takes money out of an active partnership account.",
+        newAccountEntry,
+        "`account-not-found`, `member-without-weight`, `account-overdrawn`",
+      ),
+      "/entries/incomes": recordMovement(
+        "Record income",
+        "Credits one active partnership account or the pocket of a partner with a weight in the project.",
+        newIncome,
+        "`account-not-found`, `member-without-weight`, `account-overdrawn`",
+      ),
+      "/entries/in-kind-contributions": recordMovement(
+        "Record an in-kind contribution",
+        "Records the agreed value of goods from a partner with a weight in the project. No cash account moves.",
+        newInKindContribution,
+        "`member-without-weight`, `account-overdrawn`",
+      ),
+      "/entries/transfers": recordMovement(
+        "Record a transfer",
+        "Moves funds between two different active partnership accounts.",
+        newTransfer,
+        "`account-not-found`, `same-account`, `account-overdrawn`",
+      ),
+      "/entries/reimbursements": recordMovement(
+        "Record a reimbursement",
+        "Pays a partner with a weight in the project out of an active partnership account.",
+        newReimbursement,
+        "`account-not-found`, `member-without-weight`, `account-overdrawn`",
+      ),
       "/entries/{entryId}": {
         get: {
           summary: "One entry",

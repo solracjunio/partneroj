@@ -1,18 +1,17 @@
-// Contributions and withdrawals (plan section 3, "Fluxos de dinheiro"): a
-// partner puts money into a partnership account, or takes money out of it.
-// Everyone who votes may record both, for any partner with a weight in the
+// Operational money movements other than expenses (plan section 3).
+// Everyone who votes may record them, for any partner with a weight in the
 // project; the protection is the notice to the others and the ballot.
 //
-// Like a reversal, both move an account's balance, so they start with the
-// partnership's lock and check the ledger read after it: two withdrawals
-// at the same moment can't both find the account covered.
+// A movement can change an account's balance. Take the partnership lock
+// before reading the ledger so two simultaneous outflows cannot spend
+// the same funds.
 import { DomainError, assertCanRecord } from "@partneroj/domain";
 import { and, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import type { Database } from "./client.js";
 import { assertPartiesOf, EntryBallotRefused } from "./entry-ballots.js";
 import type { Transaction } from "./jobs.js";
-import { loadLedger, toDomainEntry } from "./ledger.js";
+import { loadLedger, toDomainEntry, type EntryMovement } from "./ledger.js";
 import { lockPartnership } from "./partnership-lock.js";
 import { isUniqueViolation } from "./pg-errors.js";
 import { recordEntryIn, type Entry } from "./record-entry.js";
@@ -24,6 +23,7 @@ export type AccountEntryRefusal =
   | "member-without-weight"
   | "account-not-found"
   | "account-overdrawn"
+  | "same-account"
   /** The author already used this key for a different entry. */
   | "key-reused";
 
@@ -34,13 +34,8 @@ export class AccountEntryRefused extends Error {
   }
 }
 
-export interface AccountEntry {
-  /** A contribution is partner to account; a withdrawal, account to partner. */
-  type: "contribution" | "withdrawal";
+interface EntryFields {
   projectId: string;
-  accountId: string;
-  /** The partner who puts the money in, or takes it out. */
-  memberId: string;
   /** Cents, positive (ADR 0005). */
   amount: bigint;
   occurredOn: string;
@@ -49,13 +44,36 @@ export interface AccountEntry {
   idempotencyKey?: string | undefined;
 }
 
+interface PartnerAccountParties {
+  accountId: string;
+  memberId: string;
+}
+
+type ContributionOrWithdrawal = "contribution" | "withdrawal";
+
+export type AccountEntry = EntryFields &
+  PartnerAccountParties & { type: ContributionOrWithdrawal };
+
+export type AccountMovement =
+  | (PartnerAccountParties & {
+      type: ContributionOrWithdrawal | "reimbursement";
+    })
+  | { type: "in-kind"; memberId: string }
+  | { type: "transfer"; fromAccountId: string; toAccountId: string }
+  | {
+      type: "income";
+      to: { memberId: string } | { accountId: string };
+    };
+
+type MovementRequest = EntryFields & AccountMovement;
+
 interface Actor {
   memberId: string;
   partnershipId: string;
 }
 
 /**
- * Records a contribution or a withdrawal with its feed row, audit and push
+ * Records a money movement with its feed row, audit and push
  * job (recordEntryIn). The author is the session; the partner is a field of
  * the request, since one may record for another.
  */
@@ -63,7 +81,7 @@ export async function recordAccountEntry(
   db: Database,
   boss: PgBoss,
   actor: Actor,
-  request: AccountEntry,
+  request: MovementRequest,
 ): Promise<Entry> {
   if (request.amount <= 0n) throw new RangeError("amount must be positive");
   try {
@@ -94,7 +112,7 @@ async function recordIn(
   tx: Transaction,
   boss: PgBoss,
   actor: Actor,
-  request: AccountEntry,
+  request: MovementRequest,
 ): Promise<Entry> {
   if (request.idempotencyKey !== undefined) {
     const earlier = await findByKey(tx, actor.memberId, request.idempotencyKey);
@@ -121,22 +139,24 @@ async function recordIn(
     if (earlier !== undefined) return same(earlier, request);
   }
 
-  const contribution = request.type === "contribution";
   const movement = {
     type: request.type,
     amount: request.amount,
     occurredOn: request.occurredOn,
     accrualOn: request.occurredOn,
     description: storedDescription(request),
-    fromMemberId: contribution ? request.memberId : null,
-    fromAccountId: contribution ? null : request.accountId,
-    toMemberId: contribution ? null : request.memberId,
-    toAccountId: contribution ? request.accountId : null,
+    ...partiesFor(request),
     categoryId: null,
   };
   // The partner has a weight in this project and the account is the
   // partnership's and not archived: the same checks as a proposal's.
   await assertPartiesOf(tx, actor, project.id, movement);
+  if (
+    movement.type === "transfer" &&
+    movement.fromAccountId === movement.toAccountId
+  ) {
+    throw new AccountEntryRefused("same-account");
+  }
 
   const ledger = await loadLedger(tx, project.id);
   assertCanRecord(
@@ -155,7 +175,46 @@ async function recordIn(
   });
 }
 
-function storedDescription(request: AccountEntry): string | null {
+/** PostgreSQL canonicalizes UUIDs; the ledger and replay checks compare strings. */
+function partiesFor(
+  request: AccountMovement,
+): Omit<EntryMovement, "type" | "amount"> {
+  const empty = {
+    fromMemberId: null,
+    fromAccountId: null,
+    toMemberId: null,
+    toAccountId: null,
+  };
+  switch (request.type) {
+    case "contribution":
+      return {
+        ...empty,
+        fromMemberId: request.memberId.toLowerCase(),
+        toAccountId: request.accountId.toLowerCase(),
+      };
+    case "withdrawal":
+    case "reimbursement":
+      return {
+        ...empty,
+        fromAccountId: request.accountId.toLowerCase(),
+        toMemberId: request.memberId.toLowerCase(),
+      };
+    case "income":
+      return "memberId" in request.to
+        ? { ...empty, toMemberId: request.to.memberId.toLowerCase() }
+        : { ...empty, toAccountId: request.to.accountId.toLowerCase() };
+    case "in-kind":
+      return { ...empty, fromMemberId: request.memberId.toLowerCase() };
+    case "transfer":
+      return {
+        ...empty,
+        fromAccountId: request.fromAccountId.toLowerCase(),
+        toAccountId: request.toAccountId.toLowerCase(),
+      };
+  }
+}
+
+function storedDescription(request: EntryFields): string | null {
   const description = request.description?.trim();
   return description === undefined || description === "" ? null : description;
 }
@@ -179,20 +238,18 @@ async function findByKey(
  * same save. A different one under an old key is a bug: refused, never
  * answered with the old entry as if it were the new one.
  */
-function same(earlier: Entry, request: AccountEntry): Entry {
-  const partner =
-    request.type === "contribution"
-      ? earlier.fromMemberId === request.memberId &&
-        earlier.toAccountId === request.accountId
-      : earlier.toMemberId === request.memberId &&
-        earlier.fromAccountId === request.accountId;
+function same(earlier: Entry, request: MovementRequest): Entry {
+  const parties = partiesFor(request);
   const equal =
     earlier.type === request.type &&
-    earlier.projectId === request.projectId &&
+    earlier.projectId === request.projectId.toLowerCase() &&
     earlier.amount === request.amount &&
     earlier.occurredOn === request.occurredOn &&
     earlier.description === storedDescription(request) &&
-    partner;
+    earlier.fromMemberId === parties.fromMemberId &&
+    earlier.fromAccountId === parties.fromAccountId &&
+    earlier.toMemberId === parties.toMemberId &&
+    earlier.toAccountId === parties.toAccountId;
   if (!equal) throw new AccountEntryRefused("key-reused");
   return earlier;
 }

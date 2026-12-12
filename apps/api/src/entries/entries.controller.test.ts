@@ -3,6 +3,7 @@ import "reflect-metadata";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { ThrottlerGuard } from "@nestjs/throttler";
+import type { ProjectBalances } from "@partneroj/contracts";
 import {
   addCategories,
   archiveChoice,
@@ -412,6 +413,214 @@ describe("POST /entries/contributions and /entries/withdrawals", () => {
     await http().post("/entries/contributions").send({}).expect(401);
     await http().post("/entries/withdrawals").send({}).expect(401);
   });
+});
+
+describe("POST /entries/incomes", () => {
+  it("credits an account so the revenue can be withdrawn", async () => {
+    const s = await seed();
+    const cookie = await signIn(s.joao);
+    const bank = await createChoice(
+      conn.db,
+      { memberId: s.joao, partnershipId: s.partnershipId },
+      "account",
+      "Banco",
+    );
+    const body = {
+      projectId: s.projectId,
+      amountCents: "4000",
+      occurredOn: "2027-01-12",
+    };
+    const response = await http()
+      .post("/entries/incomes")
+      .set("Cookie", cookie)
+      .send({ ...body, to: { accountId: bank.id } })
+      .expect(201);
+    expect(response.body).toMatchObject({ amountCents: "4000" });
+    await http()
+      .post("/entries/withdrawals")
+      .set("Cookie", cookie)
+      .send({ ...body, accountId: bank.id, memberId: s.joao })
+      .expect(201);
+  });
+
+  it("credits a partner's pocket once and rejects ambiguous destinations", async () => {
+    const s = await seed();
+    const cookie = await signIn(s.joao);
+    const key = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a09";
+    const body = {
+      projectId: s.projectId,
+      amountCents: "4000",
+      occurredOn: "2027-01-12",
+    };
+    const post = (to: object, projectId = body.projectId) =>
+      http()
+        .post("/entries/incomes")
+        .set("Cookie", cookie)
+        .set("Idempotency-Key", key)
+        .send({ ...body, projectId, to });
+    await post({ memberId: s.maria, accountId: s.projectId }).expect(400);
+    const first = await post({ memberId: s.maria }).expect(201);
+    const replay = await post(
+      { memberId: s.maria.toUpperCase() },
+      s.projectId.toUpperCase(),
+    ).expect(201);
+    expect(replay.body).toEqual(first.body);
+    await post({ memberId: s.joao }).expect(409);
+    const balance = await http()
+      .get("/projects/current/balances")
+      .set("Cookie", cookie)
+      .expect(200);
+    const balances = balance.body as ProjectBalances;
+    expect(balances.resultCents).toBe("4000");
+    expect(
+      balances.partners.find(({ memberId }) => memberId === s.maria),
+    ).toMatchObject({ withdrawnCents: "4000" });
+  });
+});
+
+it("records an in-kind contribution from a weighted member without a cash account", async () => {
+  const s = await seed();
+  const cookie = await signIn(s.joao);
+  const response = await http()
+    .post("/entries/in-kind-contributions")
+    .set("Cookie", cookie)
+    .send({
+      projectId: s.projectId,
+      memberId: s.maria,
+      amountCents: "4000",
+      occurredOn: "2027-01-12",
+      description: "Madeira",
+    })
+    .expect(201);
+  const [row] = await t.db
+    .select()
+    .from(entries)
+    .where(eq(entries.id, (response.body as { id: string }).id));
+  expect(row).toMatchObject({
+    type: "in-kind",
+    authorId: s.joao,
+    fromMemberId: s.maria,
+    fromAccountId: null,
+    toAccountId: null,
+    toMemberId: null,
+  });
+  const balance = await http()
+    .get("/projects/current/balances")
+    .set("Cookie", cookie)
+    .expect(200);
+  const balances = balance.body as ProjectBalances;
+  expect(balances.resultCents).toBe("-4000");
+  expect(
+    balances.partners.find(({ memberId }) => memberId === s.maria),
+  ).toMatchObject({ contributedCents: "4000" });
+});
+
+it("moves cash between distinct accounts and honors the source balance", async () => {
+  const s = await seed();
+  const cookie = await signIn(s.joao);
+  const actor = { memberId: s.joao, partnershipId: s.partnershipId };
+  const from = await createChoice(conn.db, actor, "account", "Banco");
+  const to = await createChoice(conn.db, actor, "account", "Caixa");
+  const body = {
+    projectId: s.projectId,
+    fromAccountId: from.id.toUpperCase(),
+    toAccountId: to.id,
+    amountCents: "4000",
+    occurredOn: "2027-01-12",
+  };
+  const transfer = (overrides = {}) =>
+    http()
+      .post("/entries/transfers")
+      .set("Cookie", cookie)
+      .send({ ...body, ...overrides });
+  await http()
+    .post("/entries/incomes")
+    .set("Cookie", cookie)
+    .send({
+      projectId: s.projectId,
+      occurredOn: body.occurredOn,
+      amountCents: body.amountCents,
+      to: { accountId: from.id },
+    })
+    .expect(201);
+  await transfer({ toAccountId: from.id }).expect(422);
+  const moved = await transfer().expect(201);
+  await transfer().expect(422);
+  const undo = await http()
+    .post(`/entries/${(moved.body as { id: string }).id}/reverse`)
+    .set("Cookie", cookie)
+    .send({ reason: "Conta errada" })
+    .expect(201);
+  expect(undo.body).toMatchObject({ amountCents: "-4000" });
+  await transfer().expect(201);
+});
+
+it("lets a reimbursement and a transfer compete for the same funds only once", async () => {
+  const s = await seed();
+  const cookie = await signIn(s.joao);
+  const actor = { memberId: s.joao, partnershipId: s.partnershipId };
+  const from = await createChoice(conn.db, actor, "account", "Banco");
+  const to = await createChoice(conn.db, actor, "account", "Caixa");
+  const body = {
+    projectId: s.projectId,
+    amountCents: "4000",
+    occurredOn: "2027-01-12",
+  };
+  const post = (path: string, sides: object) =>
+    http()
+      .post(`/entries/${path}`)
+      .set("Cookie", cookie)
+      .send({ ...body, ...sides });
+  const parties = { accountId: from.id, memberId: s.maria };
+  await post("incomes", { to: { accountId: from.id } }).expect(201);
+  const [reimbursement, transfer] = await Promise.all([
+    post("reimbursements", parties),
+    post("transfers", { fromAccountId: from.id, toAccountId: to.id }),
+  ]);
+  expect([reimbursement.status, transfer.status].sort()).toEqual([201, 422]);
+  const refused = reimbursement.status === 422 ? reimbursement : transfer;
+  expect(refused.body).toMatchObject({ message: "account-overdrawn" });
+
+  await post("incomes", { to: { accountId: from.id } }).expect(201);
+  const paid = await post("reimbursements", parties).expect(201);
+  const [row] = await t.db
+    .select()
+    .from(entries)
+    .where(eq(entries.id, (paid.body as { id: string }).id));
+  expect(row).toMatchObject({
+    type: "reimbursement",
+    fromAccountId: from.id,
+    toMemberId: s.maria,
+    authorId: s.joao,
+  });
+});
+
+it("does not let readers or anonymous callers record the new movements", async () => {
+  const s = await seed();
+  const reader = await signIn(s.leo);
+  const uuid = s.projectId;
+  const base = {
+    projectId: uuid,
+    amountCents: "100",
+    occurredOn: "2027-01-12",
+  };
+  const movements = {
+    incomes: { to: { memberId: s.joao } },
+    "in-kind-contributions": { memberId: s.joao },
+    transfers: { fromAccountId: uuid, toAccountId: s.joao },
+    reimbursements: { accountId: uuid, memberId: s.joao },
+  };
+  for (const [route, sides] of Object.entries(movements)) {
+    await http()
+      .post(`/entries/${route}`)
+      .send({ ...base, ...sides })
+      .expect(401);
+    await http()
+      .post(`/entries/${route}`)
+      .set("Cookie", reader)
+      .send({ ...base, ...sides })
+      .expect(403);
+  }
 });
 
 describe("POST /entries/:entryId/reverse", () => {
