@@ -26,6 +26,7 @@ vi.mock(import("@simplewebauthn/browser"), async (original) => ({
 
 import type { Me } from "./api";
 import { HomePage } from "./HomePage";
+import { App } from "./App";
 import type { PartnerBalance, ProjectBalances } from "@partneroj/contracts";
 import { type Answer, fakeServer, later, stubDisplayMode } from "./testing";
 
@@ -69,6 +70,18 @@ it("greets a partner, who can record an expense", async () => {
   expect(window.location.pathname).toBe("/gasto");
 });
 
+it("opens a selector with only the two new available movements", async () => {
+  homeServer({ status: 200, body: me("partner") });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(
+    await screen.findByRole("button", { name: "Outros lançamentos" }),
+  );
+  expect(
+    (await screen.findAllByRole("button")).map((button) => button.textContent),
+  ).toEqual(["Aporte em dinheiro", "Retirada", "Voltar"]);
+});
+
 it("asks a member without a passkey for one, above 'Fiz um gasto'", async () => {
   homeServer({ status: 200, body: { ...me("partner"), hasPasskey: false } });
   render(<HomePage />);
@@ -92,6 +105,9 @@ it("gives a reader the feed but not 'Fiz um gasto'", async () => {
   render(<HomePage />);
   await screen.findByRole("heading", { name: "Olá, Ana." });
   expect(screen.queryByRole("button", { name: "Fiz um gasto" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Outros lançamentos" }),
+  ).toBeNull();
   expect(screen.getByRole("button", { name: "Atividades" })).toBeTruthy();
 });
 

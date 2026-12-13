@@ -10,6 +10,8 @@ import { FeedPage } from "./FeedPage";
 import { HomePage } from "./HomePage";
 import { InvitePage } from "./InvitePage";
 import { MemberPage, MembersPage } from "./MembersPage";
+import { MovementPicker } from "./MovementPicker";
+import { MovementAccess, MovementPage } from "./MovementPage";
 import { matchRoute } from "./routes";
 
 export function App() {
@@ -27,6 +29,16 @@ export function App() {
     <main>
       {route.page === "home" && <HomePage />}
       {route.page === "expense" && <ExpenseForm />}
+      {route.page === "movement-picker" && (
+        <MovementAccess>
+          <MovementPicker />
+        </MovementAccess>
+      )}
+      {route.page === "movement" && (
+        <MovementAccess>
+          <MovementPage key={route.kind} kind={route.kind} />
+        </MovementAccess>
+      )}
       {route.page === "feed" && <FeedPage />}
       {route.page === "audit" && <AuditPage />}
       {route.page === "balances" && <BalancesPage />}

@@ -6,15 +6,17 @@ import type {
   BallotDetails,
   BallotsResponse,
   CastVoteBody,
+  Choice,
   CurrentProject,
   EntryDetails,
   Feed,
   MarkRead,
   MemberBallotCandidate,
+  NewAccountEntry,
+  NewExpense,
   OpenedBallot,
   OpenEntryBallotBody,
   OpenMemberBallotBody,
-  NewExpense,
   ProjectBalances,
   RecordedExpense,
   RecordedReversal,
@@ -30,6 +32,8 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
+
+import type { MovementKind } from "./routes";
 
 export interface InvitePreview {
   memberName: string;
@@ -101,12 +105,24 @@ export type Failure =
   | "error";
 
 export type Result<T> =
-  { ok: true; value: T } | { ok: false; failure: Failure };
+  { ok: true; value: T } | { ok: false; failure: Failure; reason?: string };
 
 async function call<T>(
   path: string,
   init: RequestInit = {},
   read: (response: Response) => Promise<T>,
+): Promise<Result<T>> {
+  return request(path, init, async (response) =>
+    response.ok
+      ? { ok: true, value: await read(response) }
+      : failureOf(response.status),
+  );
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  read: (response: Response) => Promise<Result<T>>,
 ): Promise<Result<T>> {
   let response: Response;
   try {
@@ -114,21 +130,58 @@ async function call<T>(
   } catch {
     return { ok: false, failure: "offline" };
   }
-  if (response.ok) return { ok: true, value: await read(response) };
-  if (response.status === 404) return { ok: false, failure: "unusable" };
-  if (response.status === 401) return { ok: false, failure: "signed-out" };
-  if (response.status === 403 || response.status === 422) {
+  return read(response);
+}
+
+function failureOf(status: number): Extract<Result<never>, { ok: false }> {
+  if (status === 404) return { ok: false, failure: "unusable" };
+  if (status === 401) return { ok: false, failure: "signed-out" };
+  if (status === 403 || status === 422) {
     return { ok: false, failure: "refused" };
   }
-  if (response.status === 413 || response.status === 415) {
+  if (status === 413 || status === 415) {
     return { ok: false, failure: "unsupported" };
   }
-  if (response.status === 409) return { ok: false, failure: "conflict" };
-  if (response.status === 429) return { ok: false, failure: "busy" };
+  if (status === 409) return { ok: false, failure: "conflict" };
+  if (status === 429) return { ok: false, failure: "busy" };
   return { ok: false, failure: "error" };
 }
 
 const json = <T>(response: Response) => response.json() as Promise<T>;
+
+async function readMovement(
+  response: Response,
+): Promise<Result<RecordedExpense>> {
+  if (response.ok) {
+    const saved = await json<RecordedExpense | null>(response).catch(
+      () => null,
+    );
+    // The server may have saved it even when the response was truncated.
+    return typeof saved?.id === "string"
+      ? { ok: true, value: saved }
+      : { ok: false, failure: "error" };
+  }
+  const failure = failureOf(response.status);
+  if (response.status !== 409 && response.status !== 422) return failure;
+  const body = await json<{ message?: unknown } | null>(response).catch(
+    () => null,
+  );
+  return typeof body?.message === "string"
+    ? { ...failure, reason: body.message }
+    : failure;
+}
+
+const entryRequest = (
+  body: NewExpense | NewAccountEntry,
+  key: string,
+): RequestInit => ({
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    [idempotencyKeyHeader]: key,
+  },
+  body: JSON.stringify(body),
+});
 
 export const api = {
   /** Only reads: opening the invite page uses nothing. */
@@ -187,6 +240,16 @@ export const api = {
 
   /** The project to record into and the category buttons. */
   currentProject: () => call("/projects/current", {}, json<CurrentProject>),
+  accounts: () => call("/accounts", {}, json<Choice[]>),
+
+  recordMovement: (kind: MovementKind, body: NewAccountEntry, key: string) =>
+    request(
+      kind === "contribution"
+        ? "/entries/contributions"
+        : "/entries/withdrawals",
+      entryRequest(body, key),
+      readMovement,
+    ),
 
   /**
    * "Fiz um gasto": who paid is the session, not the body. The key is the
@@ -194,18 +257,7 @@ export const api = {
    * it already recorded instead of a second one.
    */
   recordExpense: (body: NewExpense, key: string) =>
-    call(
-      "/entries/expenses",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          [idempotencyKeyHeader]: key,
-        },
-        body: JSON.stringify(body),
-      },
-      json<RecordedExpense>,
-    ),
+    call("/entries/expenses", entryRequest(body, key), json<RecordedExpense>),
 
   /** "Atividades": the first page, or the one after `before`. */
   feed: (before?: string) =>
