@@ -4,7 +4,14 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { contestState } from "./entry-ballots.js";
 import { isAccrualClosed } from "./project-periods.js";
-import { categories, entries, members, projects, receipts } from "./schema.js";
+import {
+  categories,
+  entries,
+  members,
+  partnerships,
+  projects,
+  receipts,
+} from "./schema.js";
 
 export interface EntryDetailsRow {
   id: string;
@@ -37,6 +44,11 @@ export interface EntryDetailsRow {
    * openEntryBallot, so "Discordo" shows only when it would be accepted.
    */
   canContest: boolean;
+  /**
+   * The rule a ballot opened now would follow (ADR 0004): the screen says
+   * what it takes to pass before the reader opens one.
+   */
+  ballotRule: (typeof partnerships.$inferSelect)["entryBallotRule"];
   /** The ballot still open on it, if any. */
   openBallotId: string | null;
 }
@@ -66,9 +78,11 @@ export async function findEntryDetails(
       createdByBallotId: entries.createdByBallotId,
       category: categories.name,
       fromMemberId: entries.fromMemberId,
+      ballotRule: partnerships.entryBallotRule,
     })
     .from(entries)
     .innerJoin(projects, eq(projects.id, entries.projectId))
+    .innerJoin(partnerships, eq(partnerships.id, projects.partnershipId))
     .leftJoin(categories, eq(categories.id, entries.categoryId))
     .where(
       and(
@@ -154,6 +168,7 @@ export async function findEntryDetails(
       undone === undefined &&
       !(await isAccrualClosed(db, e.projectId, e.accrualOn)),
     canContest: contest.canContest,
+    ballotRule: row.ballotRule,
     openBallotId: contest.openBallotId,
   };
 }

@@ -799,7 +799,11 @@ describe("GET /entries/:entryId", () => {
     const { s, joao, entryId } = await recorded();
     const maria = await signIn(s.maria);
     const before = await http().get(`/entries/${entryId}`).set("Cookie", maria);
-    expect(before.body).toMatchObject({ canContest: true, openBallotId: null });
+    expect(before.body).toMatchObject({
+      canContest: true,
+      openBallotId: null,
+      ballotRule: "majority",
+    });
     const opened = await http()
       .post(`/entries/${entryId}/ballots`)
       .set("Cookie", maria)
