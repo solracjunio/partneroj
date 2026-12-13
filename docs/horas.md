@@ -78,6 +78,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 13/12/2026 | 4 | 0,95 h* | Fechamento do bloco: teste das votações no navegador com quatro membros, correção do texto da regra de votação e do `.env.example` (PR #182), hotspots, deploy rodado pelo autor e conferido de fora, resumo de estudo e quiz do bloco (4/5; errou que a maioria é sobre todos os votantes, não sobre quem votou) | Sim |
 | 13/12/2026 | 5 | 0,12 h* | Desenho do bloco 5: ordem dos seis PRs, escopo dos formulários e critérios para corrigir lançamentos em votação (`docs/bloco-5.md`, PR #184). Tempo estimado pelo log da sessão | Sim |
 | 13/12/2026 | 5 | 0,22 h* | Item 1 do bloco 5: detalhe com projeto original, origem, destino e categoria, mesmo após arquivamento; nomes dos seis tipos e seus estornos no feed; auditoria independente e roteiro de teste manual (PR #184). Tempo estimado pelo log da sessão | Sim |
+| 13/12/2026 | 5 | 0,22 h* | Item 2 do bloco 5: seletor, aporte em dinheiro e retirada no app, com contas ativas, participantes do projeto atual e reenvio idempotente. Auditoria independente concluída; teste no celular pendente (PR #186). Tempo estimado pelo log da sessão | Sim |
 
 ## Total por bloco
 
@@ -90,7 +91,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 2B. Persistência completa | 8 h | 7,0 h |
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
 | 4. Lançamentos, votação e notificações | 40 h | 10,06 h |
-| 5. Registrar e corrigir lançamentos no app | — | 0,34 h |
+| 5. Registrar e corrigir lançamentos no app | — | 0,56 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 9,86 h |
