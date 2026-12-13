@@ -73,6 +73,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 11/12/2026 | 4 | 1,20 h* | Item 6 do bloco 4: `recordAccountEntry` no `db` (aporte e retirada sob a trava da sociedade, com `assertPartiesOf` reaproveitado, idempotência por chave também depois da trava e aviso nomeando o sócio), rotas `POST /entries/contributions` e `/entries/withdrawals` com OpenAPI e isolamento; testes de espera da trava e do replay, com mutação à mão; revisão por Audit e Advisor (PR #171). Tempo estimado | Sim |
 | 12/12/2026 | 4 | 1,50 h* | Itens 7 e 8 do bloco 4: receita, aporte em bens, transferência e reembolso (PR #173); fechamento de período pela API, com apuração das votações vencidas, bloqueio por votação aberta e proteção contra novos lançamentos e estornos em competência fechada (PR #174). Total informado pelo desenvolvedor, sem divisão por item | Sim |
 | 12/12/2026 | 4 | 0,38 h* | Item 9 do bloco 4: anúncio do acerto com sete dias de antecedência, bloqueio de novos lançamentos manuais e votações, apuração das votações já abertas e cálculo do acerto na consulta, sem executar pagamentos (PR #176). Regra de ouro dos saldos conferida no centavo e auditoria independente aprovada. Tempo estimado pelo log da sessão | Sim |
+| 12/12/2026 | 4 | 0,28 h* | Item 10 do bloco 4: votação sobre membros, da migração à interface (PR #178). Maioria absoluta do eleitorado congelado, uma votação aberta por alvo e resultado sem efeito se a aprovação deixar menos de dois administradores. Auditoria independente aprovada. Tempo estimado pelo log da sessão | Sim |
 
 ## Total por bloco
 
@@ -84,7 +85,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 2A. Persistência dos sócios | 15 h | 3,5 h |
 | 2B. Persistência completa | 8 h | 7,0 h |
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
-| 4. Lançamentos, votação e notificações | 40 h | 8,83 h |
+| 4. Lançamentos, votação e notificações | 40 h | 9,11 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 9,13 h |
