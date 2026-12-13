@@ -74,6 +74,8 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 12/12/2026 | 4 | 1,50 h* | Itens 7 e 8 do bloco 4: receita, aporte em bens, transferência e reembolso (PR #173); fechamento de período pela API, com apuração das votações vencidas, bloqueio por votação aberta e proteção contra novos lançamentos e estornos em competência fechada (PR #174). Total informado pelo desenvolvedor, sem divisão por item | Sim |
 | 12/12/2026 | 4 | 0,38 h* | Item 9 do bloco 4: anúncio do acerto com sete dias de antecedência, bloqueio de novos lançamentos manuais e votações, apuração das votações já abertas e cálculo do acerto na consulta, sem executar pagamentos (PR #176). Regra de ouro dos saldos conferida no centavo e auditoria independente aprovada. Tempo estimado pelo log da sessão | Sim |
 | 12/12/2026 | 4 | 0,28 h* | Item 10 do bloco 4: votação sobre membros, da migração à interface (PR #178). Maioria absoluta do eleitorado congelado, uma votação aberta por alvo e resultado sem efeito se a aprovação deixar menos de dois administradores. Auditoria independente aprovada. Tempo estimado pelo log da sessão | Sim |
+| 13/12/2026 | Manutenção | 0,73 h* | Passos do fechamento de bloco no `AGENTS.md`, para valerem em qualquer agente (PR #180), e correção do teste instável do worker, em que uma retentativa de push vazava para o teste seguinte (PR #181) | Sim |
+| 13/12/2026 | 4 | 0,95 h* | Fechamento do bloco: teste das votações no navegador com quatro membros, correção do texto da regra de votação e do `.env.example` (PR #182), hotspots, deploy rodado pelo autor e conferido de fora, resumo de estudo e quiz do bloco (4/5; errou que a maioria é sobre todos os votantes, não sobre quem votou) | Sim |
 
 ## Total por bloco
 
@@ -85,7 +87,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 2A. Persistência dos sócios | 15 h | 3,5 h |
 | 2B. Persistência completa | 8 h | 7,0 h |
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
-| 4. Lançamentos, votação e notificações | 40 h | 9,11 h |
+| 4. Lançamentos, votação e notificações | 40 h | 10,06 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
-| Manutenção (fora do plano) | — | 9,13 h |
+| Manutenção (fora do plano) | — | 9,86 h |
