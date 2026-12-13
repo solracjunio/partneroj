@@ -70,7 +70,7 @@ it("greets a partner, who can record an expense", async () => {
   expect(window.location.pathname).toBe("/gasto");
 });
 
-it("opens a selector with only the two new available movements", async () => {
+it("opens a selector with only the available movements", async () => {
   homeServer({ status: 200, body: me("partner") });
   const user = userEvent.setup();
   render(<App />);
@@ -79,7 +79,13 @@ it("opens a selector with only the two new available movements", async () => {
   );
   expect(
     (await screen.findAllByRole("button")).map((button) => button.textContent),
-  ).toEqual(["Aporte em dinheiro", "Retirada", "Voltar"]);
+  ).toEqual([
+    "Aporte em dinheiro",
+    "Retirada",
+    "Receita",
+    "Aporte em bens",
+    "Voltar",
+  ]);
 });
 
 it("asks a member without a passkey for one, above 'Fiz um gasto'", async () => {

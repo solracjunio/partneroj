@@ -14,6 +14,8 @@ import type {
   MemberBallotCandidate,
   NewAccountEntry,
   NewExpense,
+  NewIncome,
+  NewInKindContribution,
   OpenedBallot,
   OpenEntryBallotBody,
   OpenMemberBallotBody,
@@ -32,8 +34,6 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
-
-import type { MovementKind } from "./routes";
 
 export interface InvitePreview {
   memberName: string;
@@ -171,8 +171,20 @@ async function readMovement(
     : failure;
 }
 
+const movementPaths = {
+  contribution: "/entries/contributions",
+  withdrawal: "/entries/withdrawals",
+  income: "/entries/incomes",
+  "in-kind": "/entries/in-kind-contributions",
+} as const;
+
+export type MovementSubmission =
+  | { kind: "contribution" | "withdrawal"; body: NewAccountEntry }
+  | { kind: "income"; body: NewIncome }
+  | { kind: "in-kind"; body: NewInKindContribution };
+
 const entryRequest = (
-  body: NewExpense | NewAccountEntry,
+  body: NewExpense | MovementSubmission["body"],
   key: string,
 ): RequestInit => ({
   method: "POST",
@@ -242,14 +254,8 @@ export const api = {
   currentProject: () => call("/projects/current", {}, json<CurrentProject>),
   accounts: () => call("/accounts", {}, json<Choice[]>),
 
-  recordMovement: (kind: MovementKind, body: NewAccountEntry, key: string) =>
-    request(
-      kind === "contribution"
-        ? "/entries/contributions"
-        : "/entries/withdrawals",
-      entryRequest(body, key),
-      readMovement,
-    ),
+  recordMovement: ({ kind, body }: MovementSubmission, key: string) =>
+    request(movementPaths[kind], entryRequest(body, key), readMovement),
 
   /**
    * "Fiz um gasto": who paid is the session, not the body. The key is the
