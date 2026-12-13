@@ -762,6 +762,20 @@ describe("GET /entries/:entryId", () => {
 
   it("shows the entry to a reader, without the undo or adding a receipt", async () => {
     const { s, entryId } = await recorded();
+    await archiveChoice(
+      conn.db,
+      { memberId: s.joao, partnershipId: s.partnershipId },
+      "category",
+      s.materialId,
+    );
+    await createProject(conn.db, {
+      partnershipId: s.partnershipId,
+      kind: "construction",
+      name: "Outra obra",
+      startsOn: "2027-02-01",
+      weights: [{ memberId: s.maria, weight: 1 }],
+      actorId: null,
+    });
     const leo = await signIn(s.leo);
     const response = await http()
       .get(`/entries/${entryId}`)
@@ -770,9 +784,15 @@ describe("GET /entries/:entryId", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.body).toMatchObject({
       id: entryId,
+      project: { id: s.projectId, name: "Casa" },
       amountCents: "15000",
       category: "Material",
+      categoryId: s.materialId,
       description: "cimento",
+      fromMember: { id: s.joao, name: "João" },
+      fromAccount: null,
+      toMember: null,
+      toAccount: null,
       paidBy: { name: "João" },
       author: { name: "João" },
       status: "confirmed",

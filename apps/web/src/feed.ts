@@ -2,13 +2,14 @@
 // API's feed items (plan section 5, "linguagem simples").
 import type { FeedItem } from "@partneroj/contracts";
 
+import { entryKind } from "./entry-kind";
 import { formatDate, localDate } from "./expenseDraft";
 import { formatCents } from "./money";
 
 export interface FeedText {
   /** One sentence: who did what, how much and where. */
   headline: string;
-  /** The description or the reason, and the day of the expense. */
+  /** The description or the reason, and the day of the entry. */
   details: string[];
   /** Badges: "Novo" until read; "Desfeito" on an entry undone later. */
   badges: ("Novo" | "Desfeito")[];
@@ -54,23 +55,24 @@ export function describeItem(item: FeedItem, meId: string): FeedText {
   }
 
   const where = entry.category === null ? "" : ` em ${entry.category}`;
-  const day = `Gasto do dia ${formatDate(entry.occurredOn)}`;
+  const kind = entryKind(entry.type);
+  const expense = entry.type === "expense";
+  const date = formatDate(entry.occurredOn);
+  const day = expense ? `Gasto do dia ${date}` : `Data do lançamento: ${date}`;
+  const value = `${reais(entry.amountCents)}${where}`;
 
   if (item.action === "entry_reversed") {
     return {
-      headline: `${who} desfez o gasto de ${reais(entry.amountCents)}${where}.`,
+      headline: `${who} desfez ${kind.definite} de ${value}.`,
       details: [`Motivo: "${entry.reversalReason ?? ""}"`, day],
       badges,
     };
   }
 
   if (entry.reversedBy !== null) badges.push("Desfeito");
-  const what =
-    entry.type === "expense"
-      ? `fez um gasto de ${reais(entry.amountCents)}${where}`
-      : `registrou ${reais(entry.amountCents)}${where}`;
+  const verb = expense ? "fez" : "registrou";
   return {
-    headline: `${who} ${what}.`,
+    headline: `${who} ${verb} ${kind.indefinite} de ${value}.`,
     details: [
       ...(entry.description === null ? [] : [`"${entry.description}"`]),
       day,

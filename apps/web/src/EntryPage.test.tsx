@@ -29,11 +29,17 @@ const me: Me = {
 /** An expense the signed-in member paid and recorded, still confirmed. */
 const confirmed = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   id: ids.entry,
+  project: { id: "project-1", name: "Casa" },
   type: "expense",
   amountCents: "15000",
   occurredOn: "2026-11-10",
   category: "Material",
+  categoryId: "category-1",
   description: "cimento",
+  fromMember: { id: ids.me, name: "Ana" },
+  fromAccount: null,
+  toMember: null,
+  toAccount: null,
   paidBy: { id: ids.me, name: "Ana" },
   author: { id: ids.me, name: "Ana" },
   recordedAt: "2026-11-10T12:00:00.000Z",
@@ -118,9 +124,39 @@ describe("the entry", () => {
   });
 
   it("names the payer when it was another partner", async () => {
-    entryServer(ok(confirmed({ paidBy: { id: ids.other, name: "Bruno" } })));
+    const bruno = { id: ids.other, name: "Bruno" };
+    entryServer(ok(confirmed({ paidBy: bruno, fromMember: bruno })));
     await open();
     expect(fact("Quem pagou")).toBe("Bruno");
+  });
+
+  it("shows who received a reimbursement separately from who recorded it", async () => {
+    entryServer(
+      ok(
+        confirmed({
+          type: "reimbursement",
+          category: null,
+          categoryId: null,
+          fromMember: null,
+          paidBy: null,
+          fromAccount: { id: "bank-1", name: "Banco" },
+          toMember: { id: ids.other, name: "Bruno" },
+        }),
+      ),
+    );
+    const user = await open();
+    expect(
+      screen.getByRole("heading", { name: "Reembolso de R$ 150,00" }),
+    ).toBeTruthy();
+    expect(fact("Projeto")).toBe("Casa");
+    expect(fact("Origem")).toBe("Banco");
+    expect(fact("Destino")).toBe("Bruno");
+    expect(fact("Quem registrou")).toMatch(/^Você,/);
+    expect(fact("Data do lançamento")).toBe("10/11/2026");
+    await user.click(
+      screen.getByRole("button", { name: "Desfazer este lançamento" }),
+    );
+    expect(screen.getByText(/O lançamento continua no histórico/)).toBeTruthy();
   });
 
   it("links each receipt to its file", async () => {

@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { recordAccountEntry } from "./account-entries.js";
+import { archiveChoice, createChoice } from "./accounts-categories.js";
 import { recordExpense } from "./expenses.js";
 import { installJobQueue, startJobQueue } from "./jobs.js";
 import { createPartnership } from "./partnerships.js";
@@ -115,6 +117,43 @@ describe("findEntryDetails", () => {
       reversalOf: null,
     });
     expect(row!.createdAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps both transfer accounts in the history after one is archived", async () => {
+    const s = await seed();
+    const from = await createChoice(app.db, s.joao, "account", "Caixa");
+    const to = await createChoice(app.db, s.joao, "account", "Banco");
+    const movement = {
+      projectId: s.expense.projectId,
+      amount: 10000n,
+      occurredOn: "2027-01-12",
+    };
+    await recordAccountEntry(app.db, boss, s.joao, {
+      ...movement,
+      type: "contribution",
+      memberId: s.maria.memberId,
+      accountId: from.id,
+    });
+    const transfer = await recordAccountEntry(app.db, boss, s.joao, {
+      ...movement,
+      type: "transfer",
+      fromAccountId: from.id,
+      toAccountId: to.id,
+    });
+    await reverseEntry(app.db, boss, s.joao, {
+      entryId: transfer.id,
+      reason: "conta errada",
+    });
+    await archiveChoice(app.db, s.joao, "account", to.id);
+
+    expect(await details(s.maria, transfer.id)).toMatchObject({
+      project: { id: movement.projectId, name: "Casa" },
+      fromAccount: { id: from.id, name: from.name },
+      toAccount: { id: to.id, name: to.name },
+      fromMember: null,
+      toMember: null,
+      categoryId: null,
+    });
   });
 
   it("lets only the author undo it", async () => {

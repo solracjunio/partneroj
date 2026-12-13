@@ -1,10 +1,12 @@
 // The "Lançamento" screen (plan section 5): one entry of the reader's
-// partnership, with its receipts, who paid and its derived status.
+// partnership, with its parties, receipts and derived status.
 import { and, eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "./client.js";
 import { contestState } from "./entry-ballots.js";
 import { isAccrualClosed } from "./project-periods.js";
 import {
+  accounts,
   categories,
   entries,
   members,
@@ -13,15 +15,26 @@ import {
   receipts,
 } from "./schema.js";
 
+const fromAccounts = alias(accounts, "from_accounts");
+const toAccounts = alias(accounts, "to_accounts");
+
+type NamedRef = { id: string; name: string };
+
 export interface EntryDetailsRow {
   id: string;
+  project: NamedRef;
   type: (typeof entries.$inferSelect)["type"];
   amount: bigint;
   occurredOn: string;
   category: string | null;
+  categoryId: string | null;
   description: string | null;
-  paidBy: { id: string; name: string } | null;
-  author: { id: string; name: string };
+  fromMember: NamedRef | null;
+  fromAccount: NamedRef | null;
+  toMember: NamedRef | null;
+  toAccount: NamedRef | null;
+  paidBy: NamedRef | null;
+  author: NamedRef;
   createdAt: Date;
   receipts: { id: string; contentType: string }[];
   /** The reversal of this entry, if it was undone. */
@@ -66,6 +79,7 @@ export async function findEntryDetails(
     .select({
       id: entries.id,
       projectId: entries.projectId,
+      projectName: projects.name,
       announcedAt: projects.settlementAnnouncedAt,
       accrualOn: entries.accrualOn,
       type: entries.type,
@@ -76,14 +90,39 @@ export async function findEntryDetails(
       createdAt: entries.createdAt,
       reversalOf: entries.reversalOf,
       createdByBallotId: entries.createdByBallotId,
+      categoryId: categories.id,
       category: categories.name,
       fromMemberId: entries.fromMemberId,
+      toMemberId: entries.toMemberId,
+      fromAccount: { id: fromAccounts.id, name: fromAccounts.name },
+      toAccount: { id: toAccounts.id, name: toAccounts.name },
       ballotRule: partnerships.entryBallotRule,
     })
     .from(entries)
     .innerJoin(projects, eq(projects.id, entries.projectId))
     .innerJoin(partnerships, eq(partnerships.id, projects.partnershipId))
-    .leftJoin(categories, eq(categories.id, entries.categoryId))
+    // Archived choices still belong to the history, not to the form options.
+    .leftJoin(
+      categories,
+      and(
+        eq(categories.id, entries.categoryId),
+        eq(categories.partnershipId, projects.partnershipId),
+      ),
+    )
+    .leftJoin(
+      fromAccounts,
+      and(
+        eq(fromAccounts.id, entries.fromAccountId),
+        eq(fromAccounts.partnershipId, projects.partnershipId),
+      ),
+    )
+    .leftJoin(
+      toAccounts,
+      and(
+        eq(toAccounts.id, entries.toAccountId),
+        eq(toAccounts.partnershipId, projects.partnershipId),
+      ),
+    )
     .where(
       and(
         eq(entries.id, input.entryId),
@@ -92,8 +131,6 @@ export async function findEntryDetails(
     );
   if (row === undefined) return null;
 
-  // Names apart: Drizzle's types can't take the same table twice in one
-  // query (author and payer are both members).
   const names = new Map(
     (
       await db
@@ -103,14 +140,17 @@ export async function findEntryDetails(
           and(
             inArray(
               members.id,
-              [row.authorId, row.fromMemberId].filter((id) => id !== null),
+              [row.authorId, row.fromMemberId, row.toMemberId].filter(
+                (id) => id !== null,
+              ),
             ),
             eq(members.partnershipId, input.partnershipId),
           ),
         )
-    ).map((m) => [m.id, m.name]),
+    ).map((m) => [m.id, m]),
   );
-  const named = (id: string) => ({ id, name: names.get(id)! });
+  const named = (id: string | null) =>
+    id === null ? null : (names.get(id) ?? null);
 
   const files = await db
     .select({ id: receipts.id, contentType: receipts.contentType })
@@ -139,15 +179,22 @@ export async function findEntryDetails(
       : await contestState(db, input, row.id);
 
   const e = row;
+  const fromMember = named(e.fromMemberId);
   return {
     id: e.id,
+    project: { id: e.projectId, name: e.projectName },
     type: e.type,
     amount: e.amount,
     occurredOn: e.occurredOn,
-    category: row.category,
+    category: e.category,
+    categoryId: e.categoryId,
     description: e.description,
-    paidBy: e.fromMemberId === null ? null : named(e.fromMemberId),
-    author: named(e.authorId),
+    fromMember,
+    fromAccount: e.fromAccount,
+    toMember: named(e.toMemberId),
+    toAccount: e.toAccount,
+    paidBy: fromMember,
+    author: names.get(e.authorId)!,
     createdAt: e.createdAt,
     receipts: files,
     reversal:

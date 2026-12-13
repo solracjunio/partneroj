@@ -80,6 +80,41 @@ describe("describeItem", () => {
     });
   });
 
+  it.each([
+    ["contribution", "um aporte em dinheiro", "o aporte em dinheiro"],
+    ["in-kind", "um aporte em bens", "o aporte em bens"],
+    ["withdrawal", "uma retirada", "a retirada"],
+    ["income", "uma receita", "a receita"],
+    ["transfer", "uma transferência", "a transferência"],
+    ["reimbursement", "um reembolso", "o reembolso"],
+  ])(
+    "names %s and its reversal without calling either an expense",
+    (type, recorded, reversed) => {
+      const entry = { ...expense, type, category: null, description: null };
+      expect(describeItem(item({ entry }), "m")).toMatchObject({
+        headline: `João registrou ${recorded} de R$ 150,00.`,
+        details: ["Data do lançamento: 12/01/2027"],
+      });
+      expect(
+        describeItem(
+          item({
+            action: "entry_reversed",
+            entry: {
+              ...entry,
+              amountCents: "-15000",
+              reversalOf: entry.id,
+              reversalReason: "conta errada",
+            },
+          }),
+          "m",
+        ),
+      ).toMatchObject({
+        headline: `João desfez ${reversed} de R$ 150,00.`,
+        details: ['Motivo: "conta errada"', "Data do lançamento: 12/01/2027"],
+      });
+    },
+  );
+
   it('marks an undone expense "Desfeito" and an unread one "Novo"', () => {
     const text = describeItem(
       item({ unread: true, entry: { ...expense, reversedBy: "e2" } }),

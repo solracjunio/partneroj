@@ -75,6 +75,7 @@ export function EntryPage({ id }: { id: string }) {
   }
 
   const text = describeEntry(entry, me.memberId, new Date());
+  const subject = entry.type === "expense" ? "gasto" : "lançamento";
   return (
     <section>
       {back}
@@ -126,7 +127,7 @@ export function EntryPage({ id }: { id: string }) {
       {entry.reversalOf !== null && (
         <p>
           <a className="entry-link" href={entryLink(entry.reversalOf)}>
-            Ver o gasto que foi desfeito ▸
+            Ver o {subject} que foi desfeito ▸
           </a>
         </p>
       )}
@@ -142,6 +143,7 @@ export function EntryPage({ id }: { id: string }) {
 
       <UndoEntry
         entryId={entry.id}
+        subject={subject}
         canReverse={entry.canReverse}
         onChanged={load}
       />
@@ -173,15 +175,16 @@ function LoadProblem({
 
 /**
  * "Desfazer" (ADR 0006), with its own state: the reason and the step.
- * Rendered even when the entry can no longer be undone, so "Gasto
- * desfeito." still shows after the reload that makes canReverse false.
+ * Rendered even when canReverse becomes false so the success message remains.
  */
 function UndoEntry({
   entryId,
+  subject,
   canReverse,
   onChanged,
 }: {
   entryId: string;
+  subject: "gasto" | "lançamento";
   canReverse: boolean;
   /** Reloads the entry: the screen shows the server's state. */
   onChanged: () => Promise<void>;
@@ -190,7 +193,7 @@ function UndoEntry({
   const [undo, setUndo] = useState<Undo>({ step: "closed" });
 
   async function confirmUndo() {
-    const checked = checkReason(reason);
+    const checked = checkReason(reason, subject);
     if (!checked.ok)
       return setUndo({ step: "asking", problem: checked.problem });
     setUndo({ step: "sending" });
@@ -209,13 +212,14 @@ function UndoEntry({
     <>
       {undo.step === "done" && (
         <p role="status" className="notice">
-          Gasto desfeito. Os outros sócios vão ver o motivo nas atividades.
+          {subject === "gasto" ? "Gasto" : "Lançamento"} desfeito. Os outros
+          sócios vão ver o motivo nas atividades.
         </p>
       )}
 
       {undo.step === "failed" && (
         <p role="alert" className="problem">
-          {reverseProblemText[undo.failure]}
+          {reverseProblemText(undo.failure, subject)}
         </p>
       )}
 
@@ -226,7 +230,7 @@ function UndoEntry({
             className="secondary"
             onClick={() => setUndo({ step: "asking" })}
           >
-            Desfazer este gasto
+            Desfazer este {subject}
           </button>
         </div>
       )}
@@ -236,8 +240,8 @@ function UndoEntry({
           <div className="field">
             <label htmlFor="reason">Por que desfazer?</label>
             <p className="muted">
-              O gasto continua no histórico, marcado como desfeito. Os outros
-              sócios veem o motivo.
+              O {subject} continua no histórico, marcado como desfeito. Os
+              outros sócios veem o motivo.
             </p>
             <textarea
               id="reason"
