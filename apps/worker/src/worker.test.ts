@@ -222,7 +222,19 @@ describe("the worker", () => {
       expect(line).not.toContain(maria.endpoint);
       expect(line).not.toContain("fcm.googleapis.com");
     }
-  }, 30_000);
+
+    // Wait for the retry too: otherwise it lands a few seconds later, inside
+    // another test, and counts as one of that test's pushes.
+    await vi.waitFor(
+      () =>
+        expect(
+          send.mock.calls.filter(
+            ([target]) => target.endpoint === maria.endpoint,
+          ),
+        ).toHaveLength(2),
+      { timeout: 20_000, interval: 200 },
+    );
+  }, 45_000);
 
   it("schedules the cleanup of old challenges once a day, in UTC", async () => {
     const schedules = await worker.getSchedules(queues.challengeCleanup);
@@ -299,18 +311,26 @@ describe("the worker", () => {
       },
     );
 
+    // Only this ballot's pushes: a late one from elsewhere does not count.
+    const ballotPushes = () =>
+      send.mock.calls.filter(
+        ([, payload]) =>
+          (JSON.parse(payload) as { tag?: string }).tag === opened.ballotId,
+      );
+
     // Opening push reaches João and Leo (not Maria, who opened it).
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2), {
+    await vi.waitFor(() => expect(ballotPushes()).toHaveLength(2), {
       timeout: 10_000,
       interval: 100,
     });
-    expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
-      [joao.endpoint, leo.endpoint].sort(),
-    );
-    for (const [, payload] of send.mock.calls) {
+    expect(
+      ballotPushes()
+        .map(([target]) => target.endpoint)
+        .sort(),
+    ).toEqual([joao.endpoint, leo.endpoint].sort());
+    for (const [, payload] of ballotPushes()) {
       expect(JSON.parse(payload)).toMatchObject({
         title: "Maria propôs arquivar um lançamento.",
-        tag: opened.ballotId,
         url: `/votacoes/${opened.ballotId}`,
       });
     }
@@ -360,17 +380,18 @@ describe("the worker", () => {
       { ballotId: opened.ballotId, vote: "yes" },
     );
 
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3), {
+    await vi.waitFor(() => expect(ballotPushes()).toHaveLength(3), {
       timeout: 10_000,
       interval: 100,
     });
-    expect(send.mock.calls.map(([target]) => target.endpoint).sort()).toEqual(
-      [joao.endpoint, maria.endpoint, leo.endpoint].sort(),
-    );
-    for (const [, payload] of send.mock.calls) {
+    expect(
+      ballotPushes()
+        .map(([target]) => target.endpoint)
+        .sort(),
+    ).toEqual([joao.endpoint, maria.endpoint, leo.endpoint].sort());
+    for (const [, payload] of ballotPushes()) {
       expect(JSON.parse(payload)).toMatchObject({
         title: "Votação aprovada.",
-        tag: opened.ballotId,
         url: `/votacoes/${opened.ballotId}`,
       });
     }
