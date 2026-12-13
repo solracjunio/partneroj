@@ -35,7 +35,7 @@ export async function loadMovementOptions(
 ): Promise<MovementOptions | string> {
   const [current, participants, accounts] = await Promise.all([
     api.currentProject(),
-    loadPartners().catch(() => null),
+    kind === "transfer" ? null : loadPartners().catch(() => null),
     kind === "in-kind" ? null : loadAccounts().catch(() => null),
   ]);
   if (!current.ok) {
@@ -74,8 +74,16 @@ function missingOptions(
   if (kind === "in-kind") {
     return partners?.length ? null : partnerProblem(partners);
   }
+  if (kind === "transfer") return transferOptionsProblem(accounts);
   if (!accounts || !partners) return optionsProblem;
   if (!accounts.length) return accountProblem(accounts);
   if (!partners.length) return partnerProblem(partners);
   return null;
+}
+
+function transferOptionsProblem(accounts: MovementOption[] | null) {
+  if (!accounts) return optionsProblem;
+  return accounts.length < 2
+    ? "São necessárias duas contas ativas para transferir."
+    : null;
 }
