@@ -111,6 +111,7 @@ export class EntriesController {
       type: row.type,
       amountCents: row.amount.toString(),
       occurredOn: row.occurredOn,
+      accrualOn: row.accrualOn,
       category: row.category,
       categoryId: row.categoryId,
       description: row.description,
@@ -136,6 +137,7 @@ export class EntriesController {
       canReverse: row.canReverse,
       canAddReceipt: mayAddReceipt(member, { authorId: row.author.id }),
       canContest: row.canContest,
+      contestParticipants: row.contestParticipants,
       ballotRule: row.ballotRule,
       openBallotId: row.openBallotId,
     };

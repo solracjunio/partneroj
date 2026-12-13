@@ -1,4 +1,4 @@
-import type { CurrentProject, EntryDetails } from "@partneroj/contracts";
+import type { Choice, EntryDetails } from "@partneroj/contracts";
 import { useState } from "react";
 
 import { api, type Failure } from "./api";
@@ -10,7 +10,7 @@ import {
   contestProblemText,
   readContest,
 } from "./contest";
-import { type ExpenseDraft, localDate } from "./expenseDraft";
+import { type ExpenseDraft, formatDate, localDate } from "./expenseDraft";
 import { ballotLink } from "./routes";
 
 type Step =
@@ -19,6 +19,10 @@ type Step =
   | { step: "sending" }
   | { step: "done" }
   | { step: "failed"; failure: Failure };
+
+type Categories =
+  | { status: "idle" | "loading" | "failed" }
+  | { status: "ready"; choices: Choice[] };
 
 /**
  * "Discordo deste lançamento": archive it or propose a correction, with a
@@ -38,21 +42,27 @@ export function ContestEntry({
   const [mode, setMode] = useState<ContestMode>("archive");
   const [reason, setReason] = useState("");
   const [draft, setDraft] = useState<ExpenseDraft>(() => draftOf(entry));
-  const [project, setProject] = useState<CurrentProject | null>(null);
+  const [categories, setCategories] = useState<Categories>({ status: "idle" });
 
-  async function choose(next: ContestMode) {
-    setMode(next);
-    if (next === "correct" && project === null) {
-      const current = await api.currentProject();
-      if (current.ok) {
-        setProject(current.value);
-        // The entry carries the category's name; the form needs its id.
-        const same = current.value.categories.find(
-          (c) => c.name === entry.category,
-        );
-        setDraft((d) => ({ ...d, categoryId: same?.id ?? d.categoryId }));
-      }
+  async function loadCategories() {
+    setCategories({ status: "loading" });
+    const result = await api.categories();
+    if (!result.ok) {
+      setCategories({ status: "failed" });
+      return;
     }
+    setCategories({ status: "ready", choices: result.value });
+    setDraft((d) =>
+      result.value.some((choice) => choice.id === d.categoryId)
+        ? d
+        : { ...d, categoryId: null },
+    );
+  }
+
+  function choose(next: ContestMode) {
+    setMode(next);
+    if (next === "correct" && categories.status === "idle")
+      void loadCategories();
   }
 
   async function send() {
@@ -107,10 +117,11 @@ export function ContestEntry({
           mode={mode}
           reason={reason}
           draft={draft}
-          categories={project?.categories ?? []}
+          categories={categories}
           problems={state.step === "asking" ? state.problems : []}
           sending={state.step === "sending"}
-          onMode={(next) => void choose(next)}
+          onMode={choose}
+          onRetryCategories={() => void loadCategories()}
           onReason={setReason}
           onDraft={(change) => setDraft((d) => ({ ...d, ...change }))}
           onSend={() => void send()}
@@ -132,7 +143,7 @@ function draftOf(entry: EntryDetails): ExpenseDraft {
   const padded = cents.padStart(3, "0");
   return {
     amount: `${padded.slice(0, -2)},${padded.slice(-2)}`,
-    categoryId: null,
+    categoryId: entry.categoryId,
     occurredOn: entry.occurredOn || localDate(new Date()),
     description: entry.description ?? "",
   };
@@ -143,10 +154,11 @@ interface FormProps {
   mode: ContestMode;
   reason: string;
   draft: ExpenseDraft;
-  categories: { id: string; name: string }[];
+  categories: Categories;
   problems: ContestProblem[];
   sending: boolean;
   onMode: (mode: ContestMode) => void;
+  onRetryCategories: () => void;
   onReason: (reason: string) => void;
   onDraft: (change: Partial<ExpenseDraft>) => void;
   onSend: () => void;
@@ -154,7 +166,7 @@ interface FormProps {
 }
 
 function ContestForm(props: FormProps) {
-  const { entry, mode, problems, sending } = props;
+  const { entry, mode, problems, sending, categories } = props;
   const has = (p: ContestProblem) => problems.includes(p);
   return (
     <div className="undo">
@@ -182,7 +194,25 @@ function ContestForm(props: FormProps) {
         )}
       </fieldset>
 
-      {mode === "correct" && <CorrectionFields {...props} has={has} />}
+      {mode === "correct" &&
+        (categories.status === "ready" ? (
+          <CorrectionFields {...props} choices={categories.choices} has={has} />
+        ) : categories.status === "failed" ? (
+          <div className="actions">
+            <p role="alert" className="problem">
+              Não foi possível carregar as categorias.
+            </p>
+            <button
+              type="button"
+              className="secondary"
+              onClick={props.onRetryCategories}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        ) : (
+          <p role="status">Carregando categorias…</p>
+        ))}
 
       <div className="field">
         <label htmlFor="contest-reason">Por que você discorda?</label>
@@ -208,7 +238,9 @@ function ContestForm(props: FormProps) {
         <button
           type="button"
           className="primary"
-          disabled={sending}
+          disabled={
+            sending || (mode === "correct" && categories.status !== "ready")
+          }
           onClick={props.onSend}
         >
           {sending ? "Abrindo…" : "Confirmar: abrir votação"}
@@ -227,15 +259,20 @@ function ContestForm(props: FormProps) {
 }
 
 function CorrectionFields({
+  entry,
   draft,
-  categories,
+  choices,
   sending,
   onDraft,
   has,
-}: FormProps & { has: (p: ContestProblem) => boolean }) {
+}: FormProps & { choices: Choice[]; has: (p: ContestProblem) => boolean }) {
   return (
     <fieldset disabled={sending}>
       <legend>Como deveria ser</legend>
+      <p className="muted">
+        Projeto: {entry.project.name}. Competência mantida:{" "}
+        {formatDate(entry.accrualOn)}.
+      </p>
       <div className="field">
         <label htmlFor="contest-amount">Valor (R$)</label>
         <input
@@ -251,6 +288,13 @@ function CorrectionFields({
       </div>
       <div className="field">
         <label htmlFor="contest-category">O que foi</label>
+        {entry.category &&
+          !choices.some((choice) => choice.id === entry.categoryId) && (
+            <p className="muted">
+              A categoria original ({entry.category}) não está mais disponível.
+              Escolha outra.
+            </p>
+          )}
         <select
           id="contest-category"
           value={draft.categoryId ?? ""}
@@ -258,7 +302,7 @@ function CorrectionFields({
           onChange={(e) => onDraft({ categoryId: e.target.value || null })}
         >
           <option value="">Escolha…</option>
-          {categories.map((c) => (
+          {choices.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>

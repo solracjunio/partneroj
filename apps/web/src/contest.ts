@@ -48,9 +48,8 @@ export function readContest(
     };
   }
 
-  // The project id is only there to satisfy the shared schema: the proposal
-  // doesn't carry it, the entry's own project is used.
-  const draft = readDraft("00000000-0000-4000-8000-000000000000", input.draft);
+  // The proposal doesn't carry a project id; the server uses the original.
+  const draft = readDraft(entry.project.id, input.draft);
   if (!draft.ok) problems.push(...draft.problems);
   if (problems.length > 0 || !draft.ok || entry.paidBy === null) {
     return { ok: false, problems };
@@ -65,6 +64,7 @@ export function readContest(
           type: "expense",
           amountCents: draft.body.amountCents,
           occurredOn: draft.body.occurredOn,
+          accrualOn: entry.accrualOn,
           ...(draft.body.description === undefined
             ? {}
             : { description: draft.body.description }),

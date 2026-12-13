@@ -133,6 +133,7 @@ export interface EntryDetails {
   /** Cents as a string; negative on a reversal. */
   amountCents: string;
   occurredOn: string;
+  accrualOn: string;
   category: string | null;
   categoryId: string | null;
   description: string | null;
@@ -157,6 +158,8 @@ export interface EntryDetails {
   canAddReceipt: boolean;
   /** Whether "Discordo" is shown: the server checks what opening a ballot checks. */
   canContest: boolean;
+  /** Members with weight in this entry's project; empty when it cannot be contested. */
+  contestParticipants: { id: string; name: string }[];
   /** The partnership's rule for ballots on entries (ADR 0004). */
   ballotRule: "majority" | "unanimity";
   /** The ballot still open on this entry, if any. */

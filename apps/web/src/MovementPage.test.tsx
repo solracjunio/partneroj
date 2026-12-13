@@ -26,6 +26,8 @@ function detail(
   sides: Partial<EntryDetails>,
 ): EntryDetails {
   return {
+    accrualOn: today,
+    contestParticipants: [],
     id: entry,
     project,
     type,

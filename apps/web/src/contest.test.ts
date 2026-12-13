@@ -8,10 +8,11 @@ const category = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a10";
 
 const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   id: "e1",
-  project: { id: "p1", name: "Casa" },
+  project: { id: "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a11", name: "Casa" },
   type: "expense",
   amountCents: "15000",
   occurredOn: "2027-01-11",
+  accrualOn: "2027-01-11",
   category: "Material",
   categoryId: category,
   description: null,
@@ -29,6 +30,7 @@ const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   canReverse: false,
   canAddReceipt: false,
   canContest: true,
+  contestParticipants: [joao],
   ballotRule: "majority",
   openBallotId: null,
   ...overrides,
@@ -85,6 +87,7 @@ describe("readContest", () => {
             type: "expense",
             amountCents: "12050",
             occurredOn: "2027-01-10",
+            accrualOn: "2027-01-11",
             description: "cimento",
             from: { memberId: joao.id },
             categoryId: category,

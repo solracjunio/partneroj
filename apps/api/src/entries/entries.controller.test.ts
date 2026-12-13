@@ -799,6 +799,7 @@ describe("GET /entries/:entryId", () => {
       reversal: null,
       canReverse: false,
       canAddReceipt: false,
+      contestParticipants: [],
     });
   });
 
@@ -817,12 +818,25 @@ describe("GET /entries/:entryId", () => {
 
   it("offers Discordo, then points to the ballot it opened", async () => {
     const { s, joao, entryId } = await recorded();
+    await createProject(conn.db, {
+      partnershipId: s.partnershipId,
+      kind: "construction",
+      name: "Outra obra",
+      startsOn: "2027-02-01",
+      weights: [{ memberId: s.maria, weight: 1 }],
+      actorId: null,
+    });
     const maria = await signIn(s.maria);
     const before = await http().get(`/entries/${entryId}`).set("Cookie", maria);
     expect(before.body).toMatchObject({
       canContest: true,
       openBallotId: null,
       ballotRule: "majority",
+      accrualOn: body(s).occurredOn,
+      contestParticipants: [
+        { id: s.joao, name: "João" },
+        { id: s.maria, name: "Maria" },
+      ],
     });
     const opened = await http()
       .post(`/entries/${entryId}/ballots`)
@@ -835,6 +849,8 @@ describe("GET /entries/:entryId", () => {
         .set("Cookie", cookie);
       expect(after.body).toMatchObject({
         canContest: false,
+        accrualOn: body(s).occurredOn,
+        contestParticipants: [],
         openBallotId: (opened.body as { id: string }).id,
       });
     }

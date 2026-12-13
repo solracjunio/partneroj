@@ -28,6 +28,8 @@ const me: Me = {
 
 /** An expense the signed-in member paid and recorded, still confirmed. */
 const confirmed = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
+  accrualOn: "2026-11-10",
+  contestParticipants: [],
   id: ids.entry,
   project: { id: "project-1", name: "Casa" },
   type: "expense",

@@ -13,14 +13,16 @@ const ballot = "01a1c25b-7bf8-7cea-b37d-5194960ba992";
 const routes = {
   open: "POST /api/entries/e1/ballots",
   project: "GET /api/projects/current",
+  categories: "GET /api/categories",
 };
 
 const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   id: "e1",
-  project: { id: "p1", name: "Casa" },
+  project: { id: "01a1c25b-7bf8-7cea-b37d-5194960ba993", name: "Casa" },
   type: "expense",
   amountCents: "15000",
   occurredOn: "2026-11-10",
+  accrualOn: "2026-10-01",
   category: "Material",
   categoryId: category,
   description: "cimento",
@@ -38,6 +40,7 @@ const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   canReverse: false,
   canAddReceipt: false,
   canContest: true,
+  contestParticipants: [joao],
   openBallotId: null,
   ballotRule: "majority",
   ...overrides,
@@ -46,12 +49,11 @@ const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
 const server = (open: { status: number; body?: unknown } | "offline") =>
   fakeServer({
     [routes.open]: open,
-    [routes.project]: {
+    [routes.categories]: {
       status: 200,
-      body: {
-        project: { id: "p1", name: "Casa" },
-        categories: [{ id: category, name: "Material" }],
-      },
+      body: [
+        { id: category, name: "Material de construção", archivedAt: null },
+      ],
     },
   });
 
@@ -145,6 +147,10 @@ describe("ContestEntry", () => {
     );
     await userEvent.click(screen.getByLabelText(/Corrigir os dados/));
     const amount = await screen.findByLabelText("Valor (R$)");
+    expect(screen.getByLabelText<HTMLSelectElement>("O que foi").value).toBe(
+      category,
+    );
+    expect(fake.sent(routes.project)).toHaveLength(0);
     expect((amount as HTMLInputElement).value).toBe("150,00");
     await userEvent.clear(amount);
     await userEvent.type(amount, "120,50");
@@ -163,6 +169,7 @@ describe("ContestEntry", () => {
           type: "expense",
           amountCents: "12050",
           occurredOn: "2026-11-10",
+          accrualOn: "2026-10-01",
           description: "cimento",
           from: { memberId: joao.id },
           categoryId: category,
@@ -180,6 +187,25 @@ describe("ContestEntry", () => {
       screen.getByRole("button", { name: "Discordo deste lançamento" }),
     );
     expect(screen.queryByLabelText(/Corrigir os dados/)).toBeNull();
+  });
+
+  it("does not silently substitute an active category with the same name", async () => {
+    const fake = server({ status: 201, body: { id: ballot } });
+    fake.next(routes.categories, {
+      status: 200,
+      body: [{ id: ballot, name: "Material", archivedAt: null }],
+    });
+    render(<ContestEntry entry={entry()} onChanged={vi.fn()} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Discordo deste lançamento" }),
+    );
+    await userEvent.click(screen.getByLabelText(/Corrigir os dados/));
+    expect(
+      await screen.findByText(/categoria original \(Material\)/i),
+    ).toBeTruthy();
+    expect(screen.getByLabelText<HTMLSelectElement>("O que foi").value).toBe(
+      "",
+    );
   });
 
   it("reloads on a 409 and says why nothing was opened", async () => {
