@@ -8,6 +8,18 @@ Visão geral do projeto no [`README.md`](README.md); decisões em [`docs/adr/`](
 
 Bloco 4: o desenho, a ordem dos PRs e o que já foi feito estão em [`docs/bloco-4.md`](docs/bloco-4.md). Leia antes de começar e marque a caixa no PR que fechar um item.
 
+## Fechamento de bloco
+
+Quando o último item do bloco entrar no `main`, o bloco ainda não acabou. Comece o fechamento sem esperar pedido, nesta ordem, e diga o que ficou pendente:
+
+1. **Teste no navegador** das telas novas, com a API no ar (use o roteiro de teste manual do bloco, se houver).
+2. **Deploy:** o desenvolvedor roda; confira o resultado de fora.
+3. **Hotspots:** rode `pnpm hotspots`, leia por que os 5 primeiros mudaram e só divida um arquivo se os motivos forem de assuntos diferentes.
+4. **Resumo de estudo** do bloco, com rótulos: tese, argumentos, exemplos, causa → consequência e um resumo em 3 frases.
+5. **Quiz** de 5 perguntas, de preferência de múltipla escolha ([ADR 0003](docs/adr/0003-uso-de-ia-no-desenvolvimento.md)). Faça as perguntas e espere as respostas; com menos de 3 acertos, o bloco seguinte é em modo Learning.
+6. **Registro:** um PR com as horas e o resultado do quiz em [`docs/horas.md`](docs/horas.md) e, se o próximo bloco já estiver desenhado, a seção "Bloco em andamento" acima.
+7. **Status no ai-memory:** reescreva a página `notes/partneroj-status.md` e deixe um handoff.
+
 ## Ambiente
 
 Abra o agente na raiz do repositório, dentro do ambiente do devbox (`devbox shell`). As versões de Node, pnpm e das ferramentas abaixo vêm fixas no [`devbox.json`](devbox.json); fora dele elas não estão no PATH.
