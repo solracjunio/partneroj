@@ -1,6 +1,6 @@
 # Bloco 5: registrar e corrigir lançamentos no app
 
-Proposta para aprovação. O bloco segue em modo normal: o quiz do bloco 4 terminou em 4/5 ([registro](horas.md), [ADR 0003](adr/0003-uso-de-ia-no-desenvolvimento.md)).
+O primeiro item foi aprovado para implementação. O bloco segue em modo normal: o quiz do bloco 4 terminou em 4/5 ([registro](horas.md), [ADR 0003](adr/0003-uso-de-ia-no-desenvolvimento.md)).
 
 ## Objetivo
 
@@ -37,7 +37,7 @@ Na tela de um lançamento contestável, **Discordo deste lançamento** mantém *
 
 Quem fechar um item marca a caixa e anota o número do PR aqui.
 
-- [ ] **1. Detalhes e feed.** Completar `GET /entries/:entryId` com o projeto, os lados da operação e o ID da categoria, sem esconder os dados históricos de contas e categorias arquivadas. Usar esses dados no detalhe. Nomear os novos tipos no feed e no estorno. Preservar o isolamento por sociedade.
+- [x] **1. Detalhes e feed.** Completar `GET /entries/:entryId` com o projeto, os lados da operação e o ID da categoria, sem esconder os dados históricos de contas e categorias arquivadas. Usar esses dados no detalhe. Nomear os novos tipos no feed e no estorno. Preservar o isolamento por sociedade. [Roteiro de teste manual](teste-manual-bloco-5-item-1.md). (#184)
 - [ ] **2. Seletor, aporte em dinheiro e retirada.** Mostrar no seletor apenas tipos já entregues. Usar `GET /accounts` para contas ativas, não a lista dos saldos, que inclui arquivadas. Para participantes do projeto atual, reaproveitar `/projects/current/balances` inicialmente, conferindo se o projeto coincide com `/projects/current` antes de usar as opções. Reaproveitar o que já funciona em **Fiz um gasto**: valor, data, erros, envio e reenvio.
 - [ ] **3. Receita e aporte em bens.** Testar receita tanto em conta quanto no bolso. No aporte em bens, mostrar que nenhum dinheiro entra em conta.
 - [ ] **4. Transferência e reembolso.** Mostrar claramente origem e destino, impedir escolher duas vezes a mesma conta e tratar saldo insuficiente sem apagar o formulário.
