@@ -13,6 +13,7 @@ import {
   partnerships,
   projects,
   receipts,
+  weights,
 } from "./schema.js";
 
 const fromAccounts = alias(accounts, "from_accounts");
@@ -26,6 +27,7 @@ export interface EntryDetailsRow {
   type: (typeof entries.$inferSelect)["type"];
   amount: bigint;
   occurredOn: string;
+  accrualOn: string;
   category: string | null;
   categoryId: string | null;
   description: string | null;
@@ -57,6 +59,7 @@ export interface EntryDetailsRow {
    * openEntryBallot, so "Discordo" shows only when it would be accepted.
    */
   canContest: boolean;
+  contestParticipants: NamedRef[];
   /**
    * The rule a ballot opened now would follow (ADR 0004): the screen says
    * what it takes to pass before the reader opens one.
@@ -180,12 +183,26 @@ export async function findEntryDetails(
 
   const e = row;
   const fromMember = named(e.fromMemberId);
+  const contestParticipants = contest.canContest
+    ? await db
+        .select({ id: members.id, name: members.name })
+        .from(weights)
+        .innerJoin(members, eq(members.id, weights.memberId))
+        .where(
+          and(
+            eq(weights.projectId, e.projectId),
+            eq(members.partnershipId, input.partnershipId),
+          ),
+        )
+        .orderBy(members.name, members.id)
+    : [];
   return {
     id: e.id,
     project: { id: e.projectId, name: e.projectName },
     type: e.type,
     amount: e.amount,
     occurredOn: e.occurredOn,
+    accrualOn: e.accrualOn,
     category: e.category,
     categoryId: e.categoryId,
     description: e.description,
@@ -215,6 +232,7 @@ export async function findEntryDetails(
       undone === undefined &&
       !(await isAccrualClosed(db, e.projectId, e.accrualOn)),
     canContest: contest.canContest,
+    contestParticipants,
     ballotRule: row.ballotRule,
     openBallotId: contest.openBallotId,
   };

@@ -260,6 +260,7 @@ export const api = {
   /** The project to record into and the category buttons. */
   currentProject: () => call("/projects/current", {}, json<CurrentProject>),
   accounts: () => call("/accounts", {}, json<Choice[]>),
+  categories: () => call("/categories", {}, json<Choice[]>),
 
   recordMovement: ({ kind, body }: MovementSubmission, key: string) =>
     request(movementPaths[kind], entryRequest(body, key), readMovement),

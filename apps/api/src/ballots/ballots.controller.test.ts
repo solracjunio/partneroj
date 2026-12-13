@@ -14,6 +14,7 @@ import {
   createInvite,
   createPartnership,
   createProject,
+  entries,
   installJobQueue,
   members,
   partnerships,
@@ -772,6 +773,7 @@ describe("ballots API", () => {
             type: "expense",
             amountCents: "20000",
             occurredOn: "2027-01-12",
+            accrualOn: "2027-01-11",
             from: { memberId: s.joao },
             categoryId: s.categoryId,
             description: "Cimento corrigido",
@@ -817,6 +819,7 @@ describe("ballots API", () => {
       proposedEntry: {
         type: "expense",
         amountCents: "20000",
+        accrualOn: "2027-01-11",
         fromMember: { id: s.joao, name: "João" },
         category: { id: s.categoryId, name: "Material" },
       },
@@ -869,6 +872,22 @@ describe("ballots API", () => {
       .set("Cookie", s.joaoCookie)
       .expect(200);
     expect((entryRes.body as { status: string }).status).toBe("reversed");
+    const replacements = await conn.db
+      .select({ id: entries.id, reversalOf: entries.reversalOf })
+      .from(entries)
+      .where(eq(entries.createdByBallotId, ballotId));
+    const replacement = replacements.find((row) => row.reversalOf === null);
+    expect(replacement).toBeDefined();
+    const replacementRes = await http()
+      .get(`/entries/${replacement!.id}`)
+      .set("Cookie", s.joaoCookie)
+      .expect(200);
+    expect(replacementRes.body).toMatchObject({
+      occurredOn: "2027-01-12",
+      accrualOn: "2027-01-11",
+      canContest: false,
+      contestParticipants: [],
+    });
   });
 
   it("maps validation, permission, conflict, and unprocessable errors properly", async () => {

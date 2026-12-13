@@ -102,6 +102,76 @@ describe("BallotPage", () => {
     expect(screen.getByText("Beto: ainda não votou")).toBeTruthy();
   });
 
+  it("compares the original entry and proposed correction before the vote", async () => {
+    const server = fakeServer({
+      [routes.ballot]: {
+        status: 200,
+        body: open({
+          proposal: "correct",
+          proposedEntry: {
+            type: "expense",
+            amountCents: "12000",
+            occurredOn: "2026-11-12",
+            accrualOn: "2026-10-01",
+            fromMember: { id: "m2", name: "Beto" },
+            fromAccount: null,
+            toMember: null,
+            toAccount: null,
+            category: { id: "c2", name: "Serviço" },
+            description: "Valor corrigido",
+          },
+        }),
+      },
+      "GET /api/entries/e1": {
+        status: 200,
+        body: {
+          ...open().entry,
+          accrualOn: "2026-09-01",
+          fromMember: { id: "m1", name: "Ana" },
+          fromAccount: null,
+          toMember: null,
+          toAccount: null,
+          description: "Valor original",
+        },
+      },
+    });
+    server.next("GET /api/entries/e1", "offline");
+    render(<BallotPage id={id} />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /lançamento original/,
+    );
+    expect(screen.getByText("Valor corrigido")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Concordo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Não concordo" })).toBeNull();
+    expect(server.sent(routes.vote)).toHaveLength(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Tentar de novo" }),
+    );
+    const comparison = await screen.findByRole("table", {
+      name: "Comparação da correção",
+    });
+    expect(comparison.textContent).toMatch(/Original.*Proposta/);
+    expect(comparison.textContent).toMatch(
+      /Competência.*01\/09\/2026.*01\/10\/2026/,
+    );
+    expect(comparison.textContent).toMatch(/Origem.*Ana.*Beto/);
+    expect(comparison.textContent).toMatch(/Categoria.*Material.*Serviço/);
+    expect(comparison.textContent).toMatch(
+      /Descrição.*Valor original.*Valor corrigido/,
+    );
+    expect(comparison.textContent).toMatch(/Valor.*150,00.*120,00/);
+    expect(comparison.textContent).toMatch(
+      /Data do lançamento.*10\/11\/2026.*12\/11\/2026/,
+    );
+    expect(
+      comparison.compareDocumentPosition(
+        screen.getByRole("button", { name: "Concordo" }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(server.sent("GET /api/entries/e1")).toHaveLength(2);
+    expect(server.sent(routes.ballot)).toHaveLength(2);
+  });
+
   it("sends nothing on the first tap, and the vote on Confirmar", async () => {
     const server = fakeServer({
       [routes.ballot]: { status: 200, body: open() },

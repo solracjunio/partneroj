@@ -238,7 +238,7 @@ export function openApiDocument(): OpenApiDocument {
           responses: {
             "200": {
               description:
-                "The entry with its original project, movement sides (member or account IDs and names), category ID and name, author, reversal and receipts. Archived accounts and categories remain visible in history.",
+                "The entry with its original project, occurrence date and accrual date, movement sides (member or account IDs and names), category ID and name, author, reversal and receipts. Archived accounts and categories remain visible in history. `contestParticipants` lists members with weight in the original project only when `canContest` is true.",
             },
             ...unauthorized,
             "404": { description: "`entry-not-found`." },

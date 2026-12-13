@@ -346,6 +346,19 @@ button.choice:focus-visible {
   color: var(--primary);
 }
 
+.correction-comparison {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+
+.correction-comparison :is(th, td) {
+  padding: 0.35rem;
+  text-align: start;
+  vertical-align: top;
+}
+
 .entry-facts {
   display: grid;
   gap: 12px;

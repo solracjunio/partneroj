@@ -1,4 +1,8 @@
-import type { BallotDetails, BallotVoteChoice } from "@partneroj/contracts";
+import type {
+  BallotDetails,
+  BallotVoteChoice,
+  EntryDetails,
+} from "@partneroj/contracts";
 import { useEffect, useState } from "react";
 
 import { api, type Failure } from "./api";
@@ -10,6 +14,7 @@ import {
   refreshProblemText,
   voteProblemText,
 } from "./ballots";
+import { CorrectionComparison } from "./CorrectionComparison";
 import { formatWhen } from "./feed";
 import { entryLink } from "./routes";
 
@@ -38,6 +43,16 @@ export function BallotPage({ id }: { id: string }) {
   const [ballot, setBallot] = useState<BallotDetails | null>(null);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [step, setStep] = useState<Step>({ step: "idle" });
+  const [original, setOriginal] = useState<EntryDetails | null>(null);
+  const [originalFailed, setOriginalFailed] = useState(false);
+
+  async function loadOriginal(entryId: string, refreshBallot = false) {
+    setOriginalFailed(false);
+    const result = await api.entry(entryId);
+    if (result.ok && (!refreshBallot || (await load())))
+      setOriginal(result.value);
+    else setOriginalFailed(true);
+  }
 
   async function load(): Promise<boolean> {
     setProblem(null);
@@ -54,6 +69,11 @@ export function BallotPage({ id }: { id: string }) {
     void load();
     // Only once: App gives each ballot its own page (key).
   }, []);
+
+  const originalId = ballot?.proposal === "correct" ? ballot.entryId : null;
+  useEffect(() => {
+    if (originalId !== null) void loadOriginal(originalId);
+  }, [originalId]);
 
   async function confirm(vote: BallotVoteChoice) {
     setStep({ step: "sending", vote });
@@ -122,6 +142,15 @@ export function BallotPage({ id }: { id: string }) {
       {back}
       <BallotFacts ballot={ballot} />
 
+      {originalId !== null && (
+        <BallotCorrection
+          proposal={ballot.proposedEntry}
+          original={original}
+          failed={originalFailed}
+          onRetry={() => void loadOriginal(originalId, true)}
+        />
+      )}
+
       {ballot.myVote !== null && (
         <p role="status" className="notice">
           Você votou: {voteWord[ballot.myVote]}.
@@ -134,15 +163,53 @@ export function BallotPage({ id }: { id: string }) {
         </p>
       )}
 
-      {ballot.canVote && (
-        <VoteControls
-          step={step}
-          onPick={(vote) => setStep({ step: "confirming", vote })}
-          onConfirm={(vote) => void confirm(vote)}
-          onCancel={() => setStep({ step: "idle" })}
-        />
-      )}
+      {ballot.canVote &&
+        (ballot.proposal !== "correct" ||
+          (original && ballot.proposedEntry)) && (
+          <VoteControls
+            step={step}
+            onPick={(vote) => setStep({ step: "confirming", vote })}
+            onConfirm={(vote) => void confirm(vote)}
+            onCancel={() => setStep({ step: "idle" })}
+          />
+        )}
     </section>
+  );
+}
+
+function BallotCorrection({
+  proposal,
+  original,
+  failed,
+  onRetry,
+}: {
+  proposal: BallotDetails["proposedEntry"];
+  original: EntryDetails | null;
+  failed: boolean;
+  onRetry: () => void;
+}) {
+  if (!proposal) {
+    return (
+      <p role="alert" className="problem">
+        A proposta de correção está indisponível.
+      </p>
+    );
+  }
+  if (original)
+    return <CorrectionComparison original={original} proposal={proposal} />;
+  if (!failed) return <p role="status">Carregando o lançamento original…</p>;
+  return (
+    <>
+      <CorrectionComparison original={null} proposal={proposal} />
+      <div className="actions">
+        <p role="alert" className="problem">
+          Não foi possível carregar o lançamento original para votar.
+        </p>
+        <button type="button" className="secondary" onClick={onRetry}>
+          Tentar de novo
+        </button>
+      </div>
+    </>
   );
 }
 
