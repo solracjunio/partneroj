@@ -81,6 +81,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 13/12/2026 | 5 | 0,22 h* | Item 2 do bloco 5: seletor, aporte em dinheiro e retirada no app, com contas ativas, participantes do projeto atual e reenvio idempotente. Auditoria independente concluída; teste no celular pendente (PR #186). Tempo estimado pelo log da sessão | Sim |
 | 13/12/2026 | 5 | 0,13 h* | Item 3 do bloco 5: receita em conta ou no bolso e aporte em bens sem movimentar contas. Testes automatizados e auditoria concluídos; teste no celular pendente (PR #188). Tempo estimado pelo log da sessão | Sim |
 | 13/12/2026 | 5 | 0,15 h* | Item 4 do bloco 5: transferência entre contas distintas e reembolso, com formulário preservado após saldo insuficiente. Testes web e da API passaram separadamente; a suíte completa foi interrompida por falha de conexão com o Kiri. Teste no celular pendente (PR #189). Tempo estimado pelo log da sessão | Sim |
+| 13/12/2026 | 5 | 0,21 h* | Item 5 do bloco 5: comparação entre lançamento original e proposta antes do voto; correção de gasto do bolso preserva projeto e competência originais e identifica a categoria pelo ID. Testes automatizados e auditoria concluídos; teste no celular pendente (PR #191). Tempo estimado pelo log da sessão | Sim |
 
 ## Total por bloco
 
@@ -93,7 +94,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 2B. Persistência completa | 8 h | 7,0 h |
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
 | 4. Lançamentos, votação e notificações | 40 h | 10,06 h |
-| 5. Registrar e corrigir lançamentos no app | — | 0,84 h |
+| 5. Registrar e corrigir lançamentos no app | — | 1,05 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 9,86 h |
