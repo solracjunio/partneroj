@@ -151,6 +151,7 @@ a:focus-visible {
 }
 
 .field input,
+.field select,
 .field textarea {
   box-sizing: border-box;
   width: 100%;
@@ -242,6 +243,7 @@ label.choice:has(+ .hidden-file:focus-visible) {
 }
 
 .field input:focus-visible,
+.field select:focus-visible,
 .field textarea:focus-visible,
 button.choice:focus-visible {
   outline: 3px solid var(--text);

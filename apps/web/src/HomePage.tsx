@@ -66,6 +66,15 @@ export function HomePage() {
               Fiz um gasto
             </button>
           )}
+          {me.value.role !== "reader" && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => navigate("/lancamentos/novo")}
+            >
+              Outros lançamentos
+            </button>
+          )}
           <button
             type="button"
             className="secondary"

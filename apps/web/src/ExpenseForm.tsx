@@ -2,6 +2,7 @@ import type { CurrentProject, RecordedExpense } from "@partneroj/contracts";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { api, type Failure, type Result } from "./api";
+import { EntryFields } from "./EntryFields";
 import {
   ReceiptField,
   useReceiptChoice,
@@ -205,27 +206,17 @@ function DraftFields({
 }) {
   const has = (problem: DraftProblem) => problems.includes(problem);
   return (
-    <>
-      <div className="field">
-        <label htmlFor="amount">Valor (R$)</label>
-        <input
-          id="amount"
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0,00"
-          value={draft.amount}
-          onChange={(event) => onChange({ amount: event.target.value })}
-          aria-invalid={has("amount")}
-          aria-describedby={has("amount") ? "amount-problem" : undefined}
-        />
-        {has("amount") && (
-          <p id="amount-problem" className="problem">
-            {problemText.amount}
-          </p>
-        )}
-      </div>
-
+    <EntryFields
+      draft={draft}
+      today={today}
+      onChange={onChange}
+      descriptionHint="Por exemplo: 10 sacos de cimento"
+      problems={{
+        ...(has("amount") && { amount: problemText.amount }),
+        ...(has("date") && { occurredOn: problemText.date }),
+        ...(has("description") && { description: problemText.description }),
+      }}
+    >
       <fieldset className="field">
         <legend>O que foi</legend>
         <div className="choices">
@@ -243,38 +234,7 @@ function DraftFields({
         </div>
         {has("category") && <p className="problem">{problemText.category}</p>}
       </fieldset>
-
-      <div className="field">
-        <label htmlFor="occurred-on">Data</label>
-        <input
-          id="occurred-on"
-          type="date"
-          max={today}
-          value={draft.occurredOn}
-          onChange={(event) => onChange({ occurredOn: event.target.value })}
-          aria-invalid={has("date")}
-        />
-        {has("date") && <p className="problem">{problemText.date}</p>}
-      </div>
-
-      <div className="field">
-        <label htmlFor="description">
-          Descrição <span className="muted">(se quiser)</span>
-        </label>
-        <input
-          id="description"
-          type="text"
-          maxLength={200}
-          placeholder="Por exemplo: 10 sacos de cimento"
-          value={draft.description}
-          onChange={(event) => onChange({ description: event.target.value })}
-          aria-invalid={has("description")}
-        />
-        {has("description") && (
-          <p className="problem">{problemText.description}</p>
-        )}
-      </div>
-    </>
+    </EntryFields>
   );
 }
 
