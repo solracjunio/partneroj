@@ -149,6 +149,8 @@ export interface EntryDetails {
   canAddReceipt: boolean;
   /** Whether "Discordo" is shown: the server checks what opening a ballot checks. */
   canContest: boolean;
+  /** The partnership's rule for ballots on entries (ADR 0004). */
+  ballotRule: "majority" | "unanimity";
   /** The ballot still open on this entry, if any. */
   openBallotId: string | null;
 }

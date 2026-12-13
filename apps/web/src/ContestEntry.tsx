@@ -121,6 +121,12 @@ export function ContestEntry({
   );
 }
 
+/** What it takes to pass, under the partnership's rule (ADR 0004). */
+const passesWhen: Record<EntryDetails["ballotRule"], string> = {
+  majority: "Se mais da metade concordar",
+  unanimity: "Se todos concordarem",
+};
+
 function draftOf(entry: EntryDetails): ExpenseDraft {
   const cents = entry.amountCents.replace(/^-/, "");
   const padded = cents.padStart(3, "0");
@@ -181,8 +187,8 @@ function ContestForm(props: FormProps) {
       <div className="field">
         <label htmlFor="contest-reason">Por que você discorda?</label>
         <p className="muted">
-          Os outros sócios votam. Se todos concordarem, a mudança vale; o
-          lançamento continua no histórico.
+          Os sócios votam, você também. {passesWhen[entry.ballotRule]}, a
+          mudança vale; o lançamento continua no histórico.
         </p>
         <textarea
           id="contest-reason"

@@ -23,6 +23,7 @@ const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   canReverse: false,
   canAddReceipt: false,
   canContest: true,
+  ballotRule: "majority",
   openBallotId: null,
   ...overrides,
 });

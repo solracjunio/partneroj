@@ -9,7 +9,7 @@ import { openEntryBallot } from "./entry-ballots.js";
 import { findEntryDetails } from "./entry-details.js";
 import { addReceipt } from "./receipts.js";
 import { reverseEntry } from "./reversals.js";
-import { categories, members, projects } from "./schema.js";
+import { categories, members, partnerships, projects } from "./schema.js";
 import {
   connectAsApp,
   startTestDatabase,
@@ -154,6 +154,18 @@ describe("findEntryDetails", () => {
         openBallotId: null,
       });
     }
+  });
+
+  it("tells the screen the partnership's voting rule", async () => {
+    const s = await seed();
+    expect((await details(s.maria, s.expense.id))!.ballotRule).toBe("majority");
+    await t.db
+      .update(partnerships)
+      .set({ entryBallotRule: "unanimity" })
+      .where(eq(partnerships.id, s.maria.partnershipId));
+    expect((await details(s.maria, s.expense.id))!.ballotRule).toBe(
+      "unanimity",
+    );
   });
 
   it("does not let a reader contest", async () => {

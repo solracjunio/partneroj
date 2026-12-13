@@ -33,6 +33,7 @@ const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   canAddReceipt: false,
   canContest: true,
   openBallotId: null,
+  ballotRule: "majority",
   ...overrides,
 });
 
@@ -61,6 +62,21 @@ describe("ContestEntry", () => {
     expect(
       screen.queryByRole("button", { name: "Discordo deste lançamento" }),
     ).toBeNull();
+  });
+
+  it.each([
+    ["majority", "Se mais da metade concordar"],
+    ["unanimity", "Se todos concordarem"],
+  ] as const)("explains the %s rule before opening", async (rule, text) => {
+    render(
+      <ContestEntry entry={entry({ ballotRule: rule })} onChanged={vi.fn()} />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Discordo deste lançamento" }),
+    );
+    expect(
+      screen.getByText(/Os sócios votam, você também/).textContent,
+    ).toContain(text);
   });
 
   it("links to the open ballot", () => {

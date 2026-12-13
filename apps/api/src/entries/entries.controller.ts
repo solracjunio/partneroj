@@ -130,6 +130,7 @@ export class EntriesController {
       canReverse: row.canReverse,
       canAddReceipt: mayAddReceipt(member, { authorId: row.author.id }),
       canContest: row.canContest,
+      ballotRule: row.ballotRule,
       openBallotId: row.openBallotId,
     };
   }
