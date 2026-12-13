@@ -9,7 +9,11 @@ import {
 import { api, type Me, type Result } from "./api";
 import { EntryFields } from "./EntryFields";
 import { localDate } from "./expenseDraft";
-import { emptyMovementDraft, movementSubmission } from "./movementDraft";
+import {
+  emptyMovementDraft,
+  type MovementDraft,
+  movementSubmission,
+} from "./movementDraft";
 import {
   accountProblem,
   loadMovementOptions,
@@ -142,26 +146,6 @@ function MovementForm({
     setProblem(movementProblem(result));
   }
 
-  const contribution = kind === "contribution";
-  const partner = (
-    <OptionField
-      label={partnerLabels[kind]}
-      options={options.partners ?? []}
-      value={draft.memberId}
-      onChange={(memberId) => change({ memberId })}
-    />
-  );
-  const account = (
-    <OptionField
-      label={
-        kind === "withdrawal" ? "De qual conta sai" : "Em qual conta entra"
-      }
-      options={options.accounts ?? []}
-      value={draft.accountId}
-      onChange={(accountId) => change({ accountId })}
-    />
-  );
-
   return (
     <section>
       <h1>{movementChoices[kind].title}</h1>
@@ -171,35 +155,12 @@ function MovementForm({
       <form noValidate onSubmit={(event) => void save(event)}>
         <fieldset className="field" disabled={saving}>
           <EntryFields draft={draft} today={today} onChange={change}>
-            {kind === "income" ? (
-              <IncomeDestination
-                options={options}
-                destination={draft.destination}
-                onChange={(destination) =>
-                  change({ destination, accountId: "", memberId: "" })
-                }
-                account={account}
-                partner={partner}
-              />
-            ) : kind === "in-kind" ? (
-              <>
-                <p className="muted">
-                  Informe o valor atribuído ao bem. Nenhum dinheiro entra em
-                  conta.
-                </p>
-                {partner}
-              </>
-            ) : contribution ? (
-              <>
-                {partner}
-                {account}
-              </>
-            ) : (
-              <>
-                {account}
-                {partner}
-              </>
-            )}
+            <MovementSides
+              kind={kind}
+              options={options}
+              draft={draft}
+              onChange={change}
+            />
           </EntryFields>
           <div className="actions">
             <button type="submit" className="primary">
@@ -236,7 +197,114 @@ const partnerLabels = {
   withdrawal: "Para qual sócio vai",
   income: "No bolso de qual sócio",
   "in-kind": "Qual sócio aportou o bem",
+  reimbursement: "Qual sócio recebeu",
 };
+
+const accountLabels = {
+  contribution: "Em qual conta entra",
+  withdrawal: "De qual conta sai",
+  income: "Em qual conta entra",
+  reimbursement: "Qual conta pagou",
+};
+
+function MovementSides({
+  kind,
+  options,
+  draft,
+  onChange,
+}: {
+  kind: MovementKind;
+  options: MovementOptions;
+  draft: MovementDraft;
+  onChange: (fields: Partial<MovementDraft>) => void;
+}) {
+  if (kind === "transfer") {
+    return (
+      <TransferAccounts
+        accounts={options.accounts ?? []}
+        draft={draft}
+        onChange={onChange}
+      />
+    );
+  }
+  const partner = (
+    <OptionField
+      label={partnerLabels[kind]}
+      options={options.partners ?? []}
+      value={draft.memberId}
+      onChange={(memberId) => onChange({ memberId })}
+    />
+  );
+  if (kind === "in-kind") {
+    return (
+      <>
+        <p className="muted">
+          Informe o valor atribuído ao bem. Nenhum dinheiro entra em conta.
+        </p>
+        {partner}
+      </>
+    );
+  }
+  const account = (
+    <OptionField
+      label={accountLabels[kind]}
+      options={options.accounts ?? []}
+      value={draft.accountId}
+      onChange={(accountId) => onChange({ accountId })}
+    />
+  );
+  if (kind === "income") {
+    return (
+      <IncomeDestination
+        options={options}
+        destination={draft.destination}
+        onChange={(destination) =>
+          onChange({ destination, accountId: "", memberId: "" })
+        }
+        account={account}
+        partner={partner}
+      />
+    );
+  }
+  return kind === "contribution" ? (
+    <>
+      {partner}
+      {account}
+    </>
+  ) : (
+    <>
+      {account}
+      {partner}
+    </>
+  );
+}
+
+function TransferAccounts({
+  accounts,
+  draft,
+  onChange,
+}: {
+  accounts: MovementOption[];
+  draft: MovementDraft;
+  onChange: (fields: Partial<MovementDraft>) => void;
+}) {
+  return (
+    <>
+      <OptionField
+        label="De qual conta sai"
+        options={accounts.filter(({ id }) => id !== draft.toAccountId)}
+        value={draft.accountId}
+        onChange={(accountId) => onChange({ accountId })}
+      />
+      <OptionField
+        label="Em qual conta entra"
+        options={accounts.filter(({ id }) => id !== draft.accountId)}
+        value={draft.toAccountId}
+        onChange={(toAccountId) => onChange({ toAccountId })}
+      />
+    </>
+  );
+}
 
 function IncomeDestination({
   options,
@@ -279,6 +347,8 @@ function movementProblem(
   problem: Extract<Result<unknown>, { ok: false }>,
 ): string {
   switch (problem.reason) {
+    case "same-account":
+      return "Escolha contas diferentes para origem e destino.";
     case "account-overdrawn":
       return "Saldo insuficiente na conta de origem. Confira o valor ou escolha outra conta.";
     case "period-closed":

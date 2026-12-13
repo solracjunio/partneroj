@@ -16,6 +16,7 @@ import type {
   NewExpense,
   NewIncome,
   NewInKindContribution,
+  NewTransfer,
   OpenedBallot,
   OpenEntryBallotBody,
   OpenMemberBallotBody,
@@ -176,12 +177,18 @@ const movementPaths = {
   withdrawal: "/entries/withdrawals",
   income: "/entries/incomes",
   "in-kind": "/entries/in-kind-contributions",
+  transfer: "/entries/transfers",
+  reimbursement: "/entries/reimbursements",
 } as const;
 
 export type MovementSubmission =
-  | { kind: "contribution" | "withdrawal"; body: NewAccountEntry }
+  | {
+      kind: "contribution" | "withdrawal" | "reimbursement";
+      body: NewAccountEntry;
+    }
   | { kind: "income"; body: NewIncome }
-  | { kind: "in-kind"; body: NewInKindContribution };
+  | { kind: "in-kind"; body: NewInKindContribution }
+  | { kind: "transfer"; body: NewTransfer };
 
 const entryRequest = (
   body: NewExpense | MovementSubmission["body"],

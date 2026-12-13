@@ -22,6 +22,8 @@ export const movementChoices = {
   withdrawal: { title: "Retirada", path: "/lancamentos/retirada" },
   income: { title: "Receita", path: "/lancamentos/receita" },
   "in-kind": { title: "Aporte em bens", path: "/lancamentos/aporte-em-bens" },
+  transfer: { title: "Transferência", path: "/lancamentos/transferencia" },
+  reimbursement: { title: "Reembolso", path: "/lancamentos/reembolso" },
 } as const;
 export type MovementKind = keyof typeof movementChoices;
 
@@ -35,6 +37,11 @@ const staticRoutes = new Map<string, Route>([
   [movementChoices.withdrawal.path, { page: "movement", kind: "withdrawal" }],
   [movementChoices.income.path, { page: "movement", kind: "income" }],
   [movementChoices["in-kind"].path, { page: "movement", kind: "in-kind" }],
+  [movementChoices.transfer.path, { page: "movement", kind: "transfer" }],
+  [
+    movementChoices.reimbursement.path,
+    { page: "movement", kind: "reimbursement" },
+  ],
   ["/atividades", { page: "feed" }],
   ["/auditoria", { page: "audit" }],
   ["/saldos", { page: "balances" }],

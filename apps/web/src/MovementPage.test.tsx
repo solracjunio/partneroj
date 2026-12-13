@@ -15,11 +15,14 @@ const contribution = "POST /api/entries/contributions";
 const withdrawal = "POST /api/entries/withdrawals";
 const income = "POST /api/entries/incomes";
 const inKind = "POST /api/entries/in-kind-contributions";
+const transfer = "POST /api/entries/transfers";
+const reimbursement = "POST /api/entries/reimbursements";
+const otherAccount = "01a1c25b-7bf8-7cea-b37d-5194960ba9a4";
 const today = "2026-12-13";
 const detailRoute = `GET /api/entries/${entry}`;
 
 function detail(
-  type: "income" | "in-kind",
+  type: "income" | "in-kind" | "transfer" | "reimbursement",
   sides: Partial<EntryDetails>,
 ): EntryDetails {
   return {
@@ -86,6 +89,8 @@ function server(balanceProject = project, role = "partner") {
     [withdrawal]: saved,
     [income]: saved,
     [inKind]: saved,
+    [transfer]: saved,
+    [reimbursement]: saved,
     [detailRoute]: { status: 404 },
   });
 }
@@ -93,6 +98,141 @@ function server(balanceProject = project, role = "partner") {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("transfers between different active accounts without loading participants", async () => {
+  const api = server();
+  api.next(transfer, { status: 422, body: { message: "account-overdrawn" } });
+  api.next(detailRoute, {
+    status: 200,
+    body: detail("transfer", {
+      fromAccount: { id: account, name: "Caixa" },
+      toAccount: { id: otherAccount, name: "Banco" },
+    }),
+  });
+  api.next("GET /api/accounts", {
+    status: 200,
+    body: [
+      { id: account, name: "Caixa", archivedAt: null },
+      { id: otherAccount, name: "Banco", archivedAt: null },
+    ],
+  });
+  const user = userEvent.setup();
+  open("/lancamentos/transferencia");
+  await screen.findByRole("heading", { name: "Transferência" });
+  const origin = screen.getByLabelText<HTMLSelectElement>("De qual conta sai");
+  const destination = screen.getByLabelText<HTMLSelectElement>(
+    "Em qual conta entra",
+  );
+  await user.selectOptions(origin, account);
+  expect(Array.from(destination.options, ({ value }) => value)).not.toContain(
+    account,
+  );
+  await user.selectOptions(destination, otherAccount);
+  expect(Array.from(origin.options, ({ value }) => value)).not.toContain(
+    otherAccount,
+  );
+  await user.type(screen.getByLabelText("Valor (R$)"), "12,50");
+  const { value: occurredOn } = screen.getByLabelText<HTMLInputElement>("Data");
+  const save = screen.getByRole("button", { name: "Salvar" });
+  await user.click(save);
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /saldo insuficiente/i,
+  );
+  expect([origin.value, destination.value]).toEqual([account, otherAccount]);
+  expect(screen.getByLabelText<HTMLInputElement>("Valor (R$)").value).toBe(
+    "12,50",
+  );
+  await user.click(save);
+  expect(api.sent("GET /api/projects/current/balances")).toHaveLength(0);
+  const [request, retry] = api.sent(transfer);
+  expect(request?.headers.get("Idempotency-Key")).toBeTruthy();
+  expect(retry?.headers.get("Idempotency-Key")).toBe(
+    request?.headers.get("Idempotency-Key"),
+  );
+  expect(retry?.body).toBe(request?.body);
+  expect(JSON.parse(String(request?.body))).toStrictEqual({
+    projectId: project.id,
+    amountCents: "1250",
+    occurredOn,
+    fromAccountId: account,
+    toAccountId: otherAccount,
+  });
+  expect(await screen.findByText("Caixa")).toBeTruthy();
+  expect(screen.getByText("Banco")).toBeTruthy();
+  expect(window.location.pathname).toBe(`/lancamento/${entry}`);
+});
+
+it("requires two active accounts to open the transfer form", async () => {
+  const api = server();
+  open("/lancamentos/transferencia");
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /duas contas ativas/i,
+  );
+  expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+  expect(api.sent(transfer)).toHaveLength(0);
+});
+
+it("keeps the reimbursement draft after insufficient funds and saves a corrected amount", async () => {
+  const api = server();
+  api.next(reimbursement, {
+    status: 422,
+    body: { message: "account-overdrawn" },
+  });
+  api.next(detailRoute, {
+    status: 200,
+    body: detail("reimbursement", {
+      amountCents: "250",
+      fromAccount: { id: account, name: "Caixa zerado" },
+      toMember: { id: person, name: "Bia" },
+    }),
+  });
+  const user = userEvent.setup();
+  open("/lancamentos/reembolso");
+  await screen.findByRole("heading", { name: "Reembolso" });
+  const payer = screen.getByLabelText<HTMLSelectElement>("Qual conta pagou");
+  const recipient =
+    screen.getByLabelText<HTMLSelectElement>("Qual sócio recebeu");
+  const amount = screen.getByLabelText<HTMLInputElement>("Valor (R$)");
+  const description = screen.getByLabelText<HTMLInputElement>(/descrição/i);
+  const { value: occurredOn } = screen.getByLabelText<HTMLInputElement>("Data");
+  await user.selectOptions(payer, account);
+  await user.selectOptions(recipient, person);
+  await user.type(amount, "12,50");
+  await user.type(description, "Material");
+  const save = screen.getByRole("button", { name: "Salvar" });
+  await user.click(save);
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /saldo insuficiente/i,
+  );
+  expect([
+    payer.value,
+    recipient.value,
+    amount.value,
+    description.value,
+  ]).toEqual([account, person, "12,50", "Material"]);
+  expect(screen.getByLabelText<HTMLInputElement>("Data").value).toBe(
+    occurredOn,
+  );
+  await user.clear(amount);
+  await user.type(amount, "2,50");
+  await user.click(save);
+  const [initial, corrected] = api.sent(reimbursement);
+  expect(initial?.headers.get("Idempotency-Key")).toBeTruthy();
+  expect(corrected?.headers.get("Idempotency-Key")).not.toBe(
+    initial?.headers.get("Idempotency-Key"),
+  );
+  expect(JSON.parse(String(corrected?.body))).toStrictEqual({
+    projectId: project.id,
+    amountCents: "250",
+    occurredOn,
+    description: "Material",
+    accountId: account,
+    memberId: person,
+  });
+  expect(await screen.findByText("Caixa zerado")).toBeTruthy();
+  expect(screen.getByText("Bia")).toBeTruthy();
+  expect(window.location.pathname).toBe(`/lancamento/${entry}`);
 });
 
 it("records income into a partnership account and opens the entry", async () => {
@@ -289,6 +429,7 @@ it.each([
   ["aporte", contribution],
   ["receita", income],
   ["aporte-em-bens", inKind],
+  ["reembolso", reimbursement],
 ])("blocks %s if the two project reads disagree", async (path, route) => {
   const api = server({ ...project, id: entry });
   open(`/lancamentos/${path}`);
@@ -310,17 +451,22 @@ it.each([
   expect(screen.queryByText("Carregando…")).toBeNull();
 });
 
-it.each(["novo", "aporte", "retirada", "receita", "aporte-em-bens"])(
-  "blocks a reader opening %s directly",
-  async (path) => {
-    const api = server(project, "reader");
-    open(`/lancamentos/${path}`);
-    expect((await screen.findByRole("alert")).textContent).toMatch(
-      /não registrar/i,
-    );
-    expect(api.sent().map(({ route }) => route)).toEqual(["GET /api/me"]);
-  },
-);
+it.each([
+  "novo",
+  "aporte",
+  "retirada",
+  "receita",
+  "aporte-em-bens",
+  "transferencia",
+  "reembolso",
+])("blocks a reader opening %s directly", async (path) => {
+  const api = server(project, "reader");
+  open(`/lancamentos/${path}`);
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /não registrar/i,
+  );
+  expect(api.sent().map(({ route }) => route)).toEqual(["GET /api/me"]);
+});
 
 it("shows distinct conflicts and only replaces the key for key reuse or an edit", async () => {
   const api = server();

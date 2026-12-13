@@ -84,6 +84,8 @@ it("opens a selector with only the available movements", async () => {
     "Retirada",
     "Receita",
     "Aporte em bens",
+    "Transferência",
+    "Reembolso",
     "Voltar",
   ]);
 });

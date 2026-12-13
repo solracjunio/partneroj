@@ -2,6 +2,8 @@ import {
   newAccountEntry,
   newIncome,
   newInKindContribution,
+  newReimbursement,
+  newTransfer,
 } from "@partneroj/contracts";
 
 import type { MovementSubmission } from "./api";
@@ -14,6 +16,7 @@ export function emptyMovementDraft(today: string) {
     occurredOn: today,
     description: "",
     accountId: "",
+    toAccountId: "",
     memberId: "",
     destination: "",
   };
@@ -42,7 +45,18 @@ export function movementSubmission(
     const parsed = newInKindContribution.safeParse({ ...common, memberId });
     return parsed.success ? { kind, body: parsed.data } : null;
   }
-  const parsed = newAccountEntry.safeParse({ ...common, accountId, memberId });
+  if (kind === "transfer") {
+    const { toAccountId } = draft;
+    if (accountId === toAccountId) return null;
+    const parsed = newTransfer.safeParse({
+      ...common,
+      fromAccountId: accountId,
+      toAccountId,
+    });
+    return parsed.success ? { kind, body: parsed.data } : null;
+  }
+  const schema = kind === "reimbursement" ? newReimbursement : newAccountEntry;
+  const parsed = schema.safeParse({ ...common, accountId, memberId });
   return parsed.success ? { kind, body: parsed.data } : null;
 }
 
