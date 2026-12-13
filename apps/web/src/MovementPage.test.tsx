@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { EntryDetails } from "@partneroj/contracts";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -12,7 +13,43 @@ const account = "01a1c25b-7bf8-7cea-b37d-5194960ba9a2";
 const entry = "01a1c25b-7bf8-7cea-b37d-5194960ba9a3";
 const contribution = "POST /api/entries/contributions";
 const withdrawal = "POST /api/entries/withdrawals";
+const income = "POST /api/entries/incomes";
+const inKind = "POST /api/entries/in-kind-contributions";
 const today = "2026-12-13";
+const detailRoute = `GET /api/entries/${entry}`;
+
+function detail(
+  type: "income" | "in-kind",
+  sides: Partial<EntryDetails>,
+): EntryDetails {
+  return {
+    id: entry,
+    project,
+    type,
+    amountCents: "1250",
+    occurredOn: today,
+    category: null,
+    categoryId: null,
+    description: null,
+    fromMember: null,
+    fromAccount: null,
+    toMember: null,
+    toAccount: null,
+    paidBy: null,
+    author: { id: account, name: "Ana" },
+    recordedAt: `${today}T12:00:00.000Z`,
+    receipts: [],
+    status: "confirmed",
+    reversal: null,
+    reversalOf: null,
+    canReverse: false,
+    canAddReceipt: false,
+    canContest: false,
+    ballotRule: "majority",
+    openBallotId: null,
+    ...sides,
+  };
+}
 
 function open(path: string) {
   window.history.replaceState(null, "", path);
@@ -47,13 +84,159 @@ function server(balanceProject = project, role = "partner") {
     },
     [contribution]: saved,
     [withdrawal]: saved,
-    [`GET /api/entries/${entry}`]: { status: 404 },
+    [income]: saved,
+    [inKind]: saved,
+    [detailRoute]: { status: 404 },
   });
 }
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("records income into a partnership account and opens the entry", async () => {
+  const api = server();
+  api.next("GET /api/projects/current/balances", { status: 503 });
+  api.next(detailRoute, {
+    status: 200,
+    body: detail("income", {
+      toAccount: { id: account, name: "Caixa zerado" },
+    }),
+  });
+  const user = userEvent.setup();
+  open("/lancamentos/receita");
+  await screen.findByRole("heading", { name: "Receita" });
+  await user.selectOptions(
+    screen.getByLabelText("Onde o dinheiro entrou"),
+    "account",
+  );
+  await user.selectOptions(
+    screen.getByLabelText("Em qual conta entra"),
+    account,
+  );
+  await user.type(screen.getByLabelText("Valor (R$)"), "12,50");
+  const { value: occurredOn } = screen.getByLabelText<HTMLInputElement>("Data");
+  await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+  const [request] = api.sent(income);
+  expect(JSON.parse(String(request?.body))).toStrictEqual({
+    projectId: project.id,
+    amountCents: "1250",
+    occurredOn,
+    to: { accountId: account },
+  });
+  expect(await screen.findByText("Caixa zerado")).toBeTruthy();
+  expect(window.location.pathname).toBe(`/lancamento/${entry}`);
+});
+
+it("records income into a weighted partner's pocket without active accounts", async () => {
+  const api = server();
+  api.next("GET /api/accounts", { status: 200, body: [] });
+  api.next(detailRoute, {
+    status: 200,
+    body: detail("income", { toMember: { id: person, name: "Bia" } }),
+  });
+  const user = userEvent.setup();
+  open("/lancamentos/receita");
+  await screen.findByRole("heading", { name: "Receita" });
+  await user.selectOptions(
+    screen.getByLabelText("Onde o dinheiro entrou"),
+    "pocket",
+  );
+  expect(screen.queryByLabelText("Em qual conta entra")).toBeNull();
+  expect(screen.queryByRole("option", { name: "Sem peso" })).toBeNull();
+  await user.selectOptions(
+    screen.getByLabelText("No bolso de qual sócio"),
+    person,
+  );
+  await user.type(screen.getByLabelText("Valor (R$)"), "12,50");
+  const { value: occurredOn } = screen.getByLabelText<HTMLInputElement>("Data");
+  await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+  const [request] = api.sent(income);
+  expect(JSON.parse(String(request?.body))).toStrictEqual({
+    projectId: project.id,
+    amountCents: "1250",
+    occurredOn,
+    to: { memberId: person },
+  });
+  expect(await screen.findByText("Bia")).toBeTruthy();
+  expect(window.location.pathname).toBe(`/lancamento/${entry}`);
+});
+
+it("records a contribution in kind without loading or moving cash accounts", async () => {
+  const api = server();
+  api.next(detailRoute, {
+    status: 200,
+    body: detail("in-kind", { fromMember: { id: person, name: "Bia" } }),
+  });
+  const user = userEvent.setup();
+  open("/lancamentos/aporte-em-bens");
+  await screen.findByRole("heading", { name: "Aporte em bens" });
+  expect(screen.getByText(/nenhum dinheiro entra em conta/i)).toBeTruthy();
+  expect(screen.queryByLabelText(/qual conta/i)).toBeNull();
+  await user.selectOptions(
+    screen.getByLabelText("Qual sócio aportou o bem"),
+    person,
+  );
+  await user.type(screen.getByLabelText("Valor (R$)"), "12,50");
+  await user.clear(screen.getByLabelText("Data"));
+  await user.type(screen.getByLabelText("Data"), today);
+  await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+  expect(api.sent("GET /api/accounts")).toHaveLength(0);
+  const [request] = api.sent(inKind);
+  expect(JSON.parse(String(request?.body))).toEqual({
+    projectId: project.id,
+    amountCents: "1250",
+    occurredOn: today,
+    memberId: person,
+  });
+  expect(await screen.findByText("Bia")).toBeTruthy();
+  expect(window.location.pathname).toBe(`/lancamento/${entry}`);
+});
+
+it("retries unchanged income with the same key and replaces it after switching destination", async () => {
+  const api = server();
+  api.next(income, "offline", "offline");
+  const user = userEvent.setup();
+  open("/lancamentos/receita");
+  await screen.findByRole("heading", { name: "Receita" });
+  const destination = screen.getByLabelText("Onde o dinheiro entrou");
+  await user.selectOptions(destination, "account");
+  await user.selectOptions(
+    screen.getByLabelText("Em qual conta entra"),
+    account,
+  );
+  await user.type(screen.getByLabelText("Valor (R$)"), "12,50");
+  const { value: occurredOn } = screen.getByLabelText<HTMLInputElement>("Data");
+  const save = screen.getByRole("button", { name: "Salvar" });
+  await user.click(save);
+  expect(await screen.findByRole("status")).toBeTruthy();
+  await user.click(save);
+  await user.selectOptions(destination, "pocket");
+  await user.click(save);
+  expect(api.sent(income)).toHaveLength(2);
+  await user.selectOptions(
+    screen.getByLabelText("No bolso de qual sócio"),
+    person,
+  );
+  expect(screen.getByRole("status").textContent).toMatch(/envio anterior/i);
+  await user.click(save);
+
+  const [first, retry, changed] = api.sent(income);
+  const key = first?.headers.get("Idempotency-Key");
+  expect(key).toBeTruthy();
+  expect(retry?.headers.get("Idempotency-Key")).toBe(key);
+  expect(retry?.body).toBe(first?.body);
+  expect(changed?.headers.get("Idempotency-Key")).not.toBe(key);
+  expect(JSON.parse(String(changed?.body))).toStrictEqual({
+    projectId: project.id,
+    amountCents: "1250",
+    occurredOn,
+    to: { memberId: person },
+  });
 });
 
 it("keeps the key and draft after a refused withdrawal and after a lost response", async () => {
@@ -102,14 +285,18 @@ it("keeps the key and draft after a refused withdrawal and after a lost response
   expect(window.location.pathname).toBe(`/lancamento/${entry}`);
 });
 
-it("blocks registration if the two project reads disagree", async () => {
+it.each([
+  ["aporte", contribution],
+  ["receita", income],
+  ["aporte-em-bens", inKind],
+])("blocks %s if the two project reads disagree", async (path, route) => {
   const api = server({ ...project, id: entry });
-  open("/lancamentos/aporte");
+  open(`/lancamentos/${path}`);
   expect((await screen.findByRole("alert")).textContent).toMatch(
     /projeto atual mudou/i,
   );
   expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
-  expect(api.sent(contribution)).toHaveLength(0);
+  expect(api.sent(route)).toHaveLength(0);
 });
 
 it.each([
@@ -123,7 +310,7 @@ it.each([
   expect(screen.queryByText("Carregando…")).toBeNull();
 });
 
-it.each(["novo", "aporte", "retirada"])(
+it.each(["novo", "aporte", "retirada", "receita", "aporte-em-bens"])(
   "blocks a reader opening %s directly",
   async (path) => {
     const api = server(project, "reader");

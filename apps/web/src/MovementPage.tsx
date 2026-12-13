@@ -1,4 +1,3 @@
-import { newAccountEntry, type CurrentProject } from "@partneroj/contracts";
 import {
   type FormEvent,
   type ReactNode,
@@ -10,7 +9,15 @@ import {
 import { api, type Me, type Result } from "./api";
 import { EntryFields } from "./EntryFields";
 import { localDate } from "./expenseDraft";
-import { parseReaisToCents } from "./money";
+import { emptyMovementDraft, movementSubmission } from "./movementDraft";
+import {
+  accountProblem,
+  loadMovementOptions,
+  type MovementOption,
+  type MovementOptions,
+  optionsProblem,
+  partnerProblem,
+} from "./movementOptions";
 import {
   entryLink,
   movementChoices,
@@ -51,39 +58,6 @@ export function MovementAccess({ children }: { children: ReactNode }) {
   return children;
 }
 
-type Option = { id: string; name: string };
-type Options = {
-  project: CurrentProject["project"];
-  accounts: Option[];
-  partners: Option[];
-};
-
-const optionsProblem =
-  "Não foi possível carregar as opções. Confira a conexão e abra a tela de novo.";
-
-async function loadOptions(): Promise<Options | string> {
-  const [current, balances, accounts] = await Promise.all([
-    api.currentProject(),
-    api.balances(),
-    api.accounts(),
-  ]);
-  if (!current.ok && current.failure === "unusable") {
-    return "Ainda não há um projeto aberto. Peça a um administrador para criar um.";
-  }
-  if (!current.ok || !balances.ok || !accounts.ok) {
-    return optionsProblem;
-  }
-  if (current.value.project.id !== balances.value.project.id) {
-    return "O projeto atual mudou. Abra a tela de novo antes de lançar.";
-  }
-  const partners = balances.value.partners
-    .filter(({ weight }) => weight > 0)
-    .map(({ memberId, name }) => ({ id: memberId, name }));
-  if (accounts.value.length === 0) return "Não há contas ativas para lançar.";
-  if (partners.length === 0) return "O projeto não tem participantes com peso.";
-  return { project: current.value.project, accounts: accounts.value, partners };
-}
-
 function Unavailable({ text }: { text: string }) {
   return (
     <section>
@@ -97,10 +71,10 @@ function Unavailable({ text }: { text: string }) {
 }
 
 export function MovementPage({ kind }: { kind: MovementKind }) {
-  const [options, setOptions] = useState<Options | string | null>(null);
+  const [options, setOptions] = useState<MovementOptions | string | null>(null);
   useEffect(() => {
     let active = true;
-    void loadOptions()
+    void loadMovementOptions(kind)
       .catch(() => optionsProblem)
       .then((result) => {
         if (active) setOptions(result);
@@ -108,7 +82,7 @@ export function MovementPage({ kind }: { kind: MovementKind }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [kind]);
   if (options === null) return <p className="muted">Carregando…</p>;
   if (typeof options === "string") return <Unavailable text={options} />;
   return <MovementForm kind={kind} options={options} />;
@@ -119,16 +93,10 @@ function MovementForm({
   options,
 }: {
   kind: MovementKind;
-  options: Options;
+  options: MovementOptions;
 }) {
   const today = localDate(new Date());
-  const [draft, setDraft] = useState({
-    amount: "",
-    occurredOn: today,
-    description: "",
-    accountId: "",
-    memberId: "",
-  });
+  const [draft, setDraft] = useState(() => emptyMovementDraft(today));
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
@@ -151,21 +119,15 @@ function MovementForm({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (inFlight.current) return;
-    const { amount, description, ...fields } = draft;
-    const body = newAccountEntry.safeParse({
-      ...fields,
-      projectId: options.project.id,
-      amountCents: parseReaisToCents(amount) ?? "",
-      ...(description.trim() === "" ? {} : { description }),
-    });
-    if (!body.success) {
+    const submission = movementSubmission(kind, draft, options.project.id);
+    if (!submission) {
       setProblem("Confira o valor, a data e as escolhas de origem e destino.");
       return;
     }
     inFlight.current = true;
     setSaving(true);
     setProblem("");
-    const result = await api.recordMovement(kind, body.data, saveKey);
+    const result = await api.recordMovement(submission, saveKey);
     if (!active.current) return;
     if (result.ok) {
       navigate(entryLink(result.value.id));
@@ -183,16 +145,18 @@ function MovementForm({
   const contribution = kind === "contribution";
   const partner = (
     <OptionField
-      label={contribution ? "De qual sócio sai" : "Para qual sócio vai"}
-      options={options.partners}
+      label={partnerLabels[kind]}
+      options={options.partners ?? []}
       value={draft.memberId}
       onChange={(memberId) => change({ memberId })}
     />
   );
   const account = (
     <OptionField
-      label={contribution ? "Em qual conta entra" : "De qual conta sai"}
-      options={options.accounts}
+      label={
+        kind === "withdrawal" ? "De qual conta sai" : "Em qual conta entra"
+      }
+      options={options.accounts ?? []}
       value={draft.accountId}
       onChange={(accountId) => change({ accountId })}
     />
@@ -207,8 +171,35 @@ function MovementForm({
       <form noValidate onSubmit={(event) => void save(event)}>
         <fieldset className="field" disabled={saving}>
           <EntryFields draft={draft} today={today} onChange={change}>
-            {contribution ? partner : account}
-            {contribution ? account : partner}
+            {kind === "income" ? (
+              <IncomeDestination
+                options={options}
+                destination={draft.destination}
+                onChange={(destination) =>
+                  change({ destination, accountId: "", memberId: "" })
+                }
+                account={account}
+                partner={partner}
+              />
+            ) : kind === "in-kind" ? (
+              <>
+                <p className="muted">
+                  Informe o valor atribuído ao bem. Nenhum dinheiro entra em
+                  conta.
+                </p>
+                {partner}
+              </>
+            ) : contribution ? (
+              <>
+                {partner}
+                {account}
+              </>
+            ) : (
+              <>
+                {account}
+                {partner}
+              </>
+            )}
           </EntryFields>
           <div className="actions">
             <button type="submit" className="primary">
@@ -237,6 +228,50 @@ function MovementForm({
         )}
       </form>
     </section>
+  );
+}
+
+const partnerLabels = {
+  contribution: "De qual sócio sai",
+  withdrawal: "Para qual sócio vai",
+  income: "No bolso de qual sócio",
+  "in-kind": "Qual sócio aportou o bem",
+};
+
+function IncomeDestination({
+  options,
+  destination,
+  onChange,
+  account,
+  partner,
+}: {
+  options: MovementOptions;
+  destination: string;
+  onChange: (value: string) => void;
+  account: ReactNode;
+  partner: ReactNode;
+}) {
+  const { accounts, partners } = options;
+  const destinations = [];
+  if (accounts?.length) {
+    destinations.push({ id: "account", name: "Em uma conta da sociedade" });
+  }
+  if (partners?.length) {
+    destinations.push({ id: "pocket", name: "No bolso de um sócio" });
+  }
+  return (
+    <>
+      <OptionField
+        label="Onde o dinheiro entrou"
+        options={destinations}
+        value={destination}
+        onChange={onChange}
+      />
+      {!accounts?.length && <p className="muted">{accountProblem(accounts)}</p>}
+      {!partners?.length && <p className="muted">{partnerProblem(partners)}</p>}
+      {destination === "account" && account}
+      {destination === "pocket" && partner}
+    </>
   );
 }
 
@@ -280,7 +315,7 @@ function OptionField({
   onChange,
 }: {
   label: string;
-  options: Option[];
+  options: MovementOption[];
   value: string;
   onChange: (id: string) => void;
 }) {
