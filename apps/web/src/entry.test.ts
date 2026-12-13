@@ -10,11 +10,17 @@ const now = new Date(2027, 0, 12, 15, 0);
 function entry(overrides: Partial<EntryDetails> = {}): EntryDetails {
   return {
     id: "e1",
+    project: { id: "p1", name: "Casa" },
     type: "expense",
     amountCents: "15000",
     occurredOn: "2027-01-11",
     category: "Material",
+    categoryId: "c1",
     description: "cimento",
+    fromMember: joao,
+    fromAccount: null,
+    toMember: null,
+    toAccount: null,
     paidBy: joao,
     author: joao,
     recordedAt: new Date(2027, 0, 12, 9, 54).toISOString(),
@@ -37,6 +43,7 @@ describe("describeEntry", () => {
       title: "Gasto de R$ 150,00 em Material",
       rows: [
         { label: "Quem pagou", value: "João" },
+        { label: "Projeto", value: "Casa" },
         { label: "Quem registrou", value: "João, Hoje, 09:54" },
         { label: "Dia do gasto", value: "11/01/2027" },
         { label: "Descrição", value: '"cimento"' },
@@ -48,7 +55,7 @@ describe("describeEntry", () => {
   it('says "Você" for the signed-in member', () => {
     const rows = describeEntry(entry(), "j", now).rows;
     expect(rows[0]).toEqual({ label: "Quem pagou", value: "Você" });
-    expect(rows[1]).toEqual({
+    expect(rows[2]).toEqual({
       label: "Quem registrou",
       value: "Você, Hoje, 09:54",
     });
@@ -56,17 +63,25 @@ describe("describeEntry", () => {
 
   it("leaves out what the entry doesn't have", () => {
     const text = describeEntry(
-      entry({ category: null, description: null, paidBy: null }),
+      entry({
+        category: null,
+        categoryId: null,
+        description: null,
+        paidBy: null,
+        fromMember: null,
+        fromAccount: { id: "a1", name: "Caixa da obra" },
+      }),
       "m",
       now,
     );
     expect(text.title).toBe("Gasto de R$ 150,00");
     expect(text.rows.map((row) => row.label)).toEqual([
       "Quem pagou",
+      "Projeto",
       "Quem registrou",
       "Dia do gasto",
     ]);
-    expect(text.rows[0]!.value).toBe("Conta da sociedade");
+    expect(text.rows[0]!.value).toBe("Caixa da obra");
   });
 
   it("shows who undid it, when and why", () => {

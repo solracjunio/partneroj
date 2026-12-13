@@ -238,7 +238,7 @@ export function openApiDocument(): OpenApiDocument {
           responses: {
             "200": {
               description:
-                "The entry, who paid, recorded and undid it, and its receipts.",
+                "The entry with its original project, movement sides (member or account IDs and names), category ID and name, author, reversal and receipts. Archived accounts and categories remain visible in history.",
             },
             ...unauthorized,
             "404": { description: "`entry-not-found`." },

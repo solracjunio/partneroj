@@ -8,11 +8,17 @@ const category = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a10";
 
 const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   id: "e1",
+  project: { id: "p1", name: "Casa" },
   type: "expense",
   amountCents: "15000",
   occurredOn: "2027-01-11",
   category: "Material",
+  categoryId: category,
   description: null,
+  fromMember: joao,
+  fromAccount: null,
+  toMember: null,
+  toAccount: null,
   paidBy: joao,
   author: joao,
   recordedAt: "2027-01-12T09:54:00.000Z",

@@ -120,19 +120,27 @@ export interface MemberName {
   name: string;
 }
 
+type EntryReference = { id: string; name: string };
+
 /**
  * The "Lançamento" screen (plan section 5): one entry with its receipts
  * and its derived status (ADR 0006).
  */
 export interface EntryDetails {
   id: string;
+  project: EntryReference;
   type: string;
   /** Cents as a string; negative on a reversal. */
   amountCents: string;
   occurredOn: string;
   category: string | null;
+  categoryId: string | null;
   description: string | null;
-  /** The pocket it came from; null when it came from an account. */
+  fromMember: MemberName | null;
+  fromAccount: EntryReference | null;
+  toMember: MemberName | null;
+  toAccount: EntryReference | null;
+  /** The same as fromMember; kept for the expense correction form. */
   paidBy: MemberName | null;
   author: MemberName;
   /** When it was recorded, as an ISO timestamp. */

@@ -17,11 +17,17 @@ const routes = {
 
 const entry = (overrides: Partial<EntryDetails> = {}): EntryDetails => ({
   id: "e1",
+  project: { id: "p1", name: "Casa" },
   type: "expense",
   amountCents: "15000",
   occurredOn: "2026-11-10",
   category: "Material",
+  categoryId: category,
   description: "cimento",
+  fromMember: joao,
+  fromAccount: null,
+  toMember: null,
+  toAccount: null,
   paidBy: joao,
   author: joao,
   recordedAt: "2026-11-10T12:00:00.000Z",

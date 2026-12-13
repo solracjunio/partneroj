@@ -107,11 +107,17 @@ export class EntriesController {
     if (row === null) throw new NotFoundException("entry-not-found");
     return {
       id: row.id,
+      project: row.project,
       type: row.type,
       amountCents: row.amount.toString(),
       occurredOn: row.occurredOn,
       category: row.category,
+      categoryId: row.categoryId,
       description: row.description,
+      fromMember: row.fromMember,
+      fromAccount: row.fromAccount,
+      toMember: row.toMember,
+      toAccount: row.toAccount,
       paidBy: row.paidBy,
       author: row.author,
       recordedAt: row.createdAt.toISOString(),

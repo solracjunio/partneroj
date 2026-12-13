@@ -7,6 +7,7 @@ import {
 } from "@partneroj/contracts";
 
 import type { Failure } from "./api";
+import { entryKind } from "./entry-kind";
 import { formatDate } from "./expenseDraft";
 import { formatWhen } from "./feed";
 import { formatCents } from "./money";
@@ -37,25 +38,38 @@ export function describeEntry(
 ): EntryText {
   const amount = `R$ ${formatCents(entry.amountCents.replace(/^-/, ""))}`;
   const where = entry.category === null ? "" : ` em ${entry.category}`;
-  const what = entry.type === "expense" ? "gasto" : "lançamento";
+  const what = entryKind(entry.type);
   const title =
     entry.reversalOf === null
-      ? `${what === "gasto" ? "Gasto" : "Lançamento"} de ${amount}${where}`
-      : `Desfaz um ${what} de ${amount}${where}`;
+      ? `${what.label} de ${amount}${where}`
+      : `Desfaz ${what.indefinite} de ${amount}${where}`;
+
+  const from =
+    entry.fromMember === null
+      ? entry.fromAccount?.name
+      : nameOf(entry.fromMember, meId);
+  const to =
+    entry.toMember === null
+      ? entry.toAccount?.name
+      : nameOf(entry.toMember, meId);
+  const expense = entry.type === "expense";
 
   const rows = [
-    {
-      label: "Quem pagou",
-      value:
-        entry.paidBy === null
-          ? "Conta da sociedade"
-          : nameOf(entry.paidBy, meId),
-    },
+    ...(expense
+      ? [{ label: "Quem pagou", value: from ?? "Conta da sociedade" }]
+      : from === undefined
+        ? []
+        : [{ label: "Origem", value: from }]),
+    ...(to === undefined ? [] : [{ label: "Destino", value: to }]),
+    { label: "Projeto", value: entry.project.name },
     {
       label: "Quem registrou",
       value: `${nameOf(entry.author, meId)}, ${formatWhen(entry.recordedAt, now)}`,
     },
-    { label: "Dia do gasto", value: formatDate(entry.occurredOn) },
+    {
+      label: expense ? "Dia do gasto" : "Data do lançamento",
+      value: formatDate(entry.occurredOn),
+    },
     ...(entry.description === null
       ? []
       : [{ label: "Descrição", value: `"${entry.description}"` }]),
@@ -87,11 +101,12 @@ export const REASON_MAX = 200;
  */
 export function checkReason(
   typed: string,
+  subject: "gasto" | "lançamento" = "gasto",
 ): { ok: true; reason: string } | { ok: false; problem: string } {
   const parsed = reverseEntryBody.safeParse({ reason: typed });
   if (parsed.success) return { ok: true, reason: parsed.data.reason };
   return typed.trim() === ""
-    ? { ok: false, problem: "Escreva por que está desfazendo este gasto." }
+    ? { ok: false, problem: `Escreva por que está desfazendo este ${subject}.` }
     : { ok: false, problem: `O motivo pode ter até ${REASON_MAX} letras.` };
 }
 
@@ -110,14 +125,20 @@ export const loadProblemText: Record<Failure, string> = {
 };
 
 /** "Desfazer" failed: the entry was not undone, or was by someone else. */
-export const reverseProblemText: Record<Failure, string> = {
-  conflict: "Este gasto já tinha sido desfeito. Veja acima quem desfez.",
-  refused: "O Partneroj não deixou desfazer este gasto.",
-  unusable: "Este lançamento não foi encontrado.",
-  "signed-out": "Você saiu do Partneroj. Abra o app de novo para entrar.",
-  offline:
-    "Sem conexão. Nada foi desfeito. Confira a internet e tente de novo.",
-  unsupported: "Algo deu errado. Nada foi desfeito. Tente de novo.",
-  busy: "Muitas tentativas. Nada foi desfeito. Espere um minuto e tente de novo.",
-  error: "Algo deu errado. Nada foi desfeito. Tente de novo.",
-};
+export function reverseProblemText(
+  failure: Failure,
+  subject: "gasto" | "lançamento",
+): string {
+  const messages: Record<Failure, string> = {
+    conflict: `Este ${subject} já tinha sido desfeito. Veja acima quem desfez.`,
+    refused: `O Partneroj não deixou desfazer este ${subject}.`,
+    unusable: "Este lançamento não foi encontrado.",
+    "signed-out": "Você saiu do Partneroj. Abra o app de novo para entrar.",
+    offline:
+      "Sem conexão. Nada foi desfeito. Confira a internet e tente de novo.",
+    unsupported: "Algo deu errado. Nada foi desfeito. Tente de novo.",
+    busy: "Muitas tentativas. Nada foi desfeito. Espere um minuto e tente de novo.",
+    error: "Algo deu errado. Nada foi desfeito. Tente de novo.",
+  };
+  return messages[failure];
+}
