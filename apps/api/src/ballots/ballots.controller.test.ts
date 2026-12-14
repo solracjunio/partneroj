@@ -890,6 +890,93 @@ describe("ballots API", () => {
     });
   });
 
+  it.each([
+    ["contribution", "contributions"],
+    ["withdrawal", "withdrawals"],
+    ["income", "incomes"],
+    ["in-kind", "in-kind-contributions"],
+    ["transfer", "transfers"],
+    ["reimbursement", "reimbursements"],
+  ])(
+    "approves a correction for %s and records its replacement",
+    async (type, route) => {
+      const s = await seed(`Correção de ${type}`);
+      const reserve = await createChoice(
+        conn.db,
+        { memberId: s.joao, partnershipId: s.partnershipId },
+        "account",
+        "Reserva",
+      );
+      const accountSide = { to: { accountId: s.accountId } };
+      const sides = {
+        contribution: { accountId: s.accountId, memberId: s.joao },
+        withdrawal: { accountId: s.accountId, memberId: s.joao },
+        income: accountSide,
+        "in-kind": { memberId: s.joao },
+        transfer: { fromAccountId: s.accountId, toAccountId: reserve.id },
+        reimbursement: { accountId: s.accountId, memberId: s.joao },
+      }[type]!;
+      const record = (path: string, fields: object) =>
+        http()
+          .post(`/entries/${path}`)
+          .set("Cookie", s.joaoCookie)
+          .send({
+            projectId: s.projectId,
+            occurredOn: "2027-01-12",
+            ...fields,
+          })
+          .expect(201);
+      await record("incomes", { ...accountSide, amountCents: "10000" });
+      const original = await record(route, { ...sides, amountCents: "1000" });
+      const { id: originalId } = original.body as { id: string };
+      const corrected = {
+        type,
+        ...sides,
+        amountCents: "1001",
+        occurredOn: "2027-01-13",
+        accrualOn: "2027-01-12",
+        description: "Valor corrigido",
+      };
+      const opened = await http()
+        .post(`/entries/${originalId}/ballots`)
+        .set("Cookie", s.joaoCookie)
+        .send({
+          reason: "Um centavo a mais",
+          proposal: { kind: "correct", entry: corrected },
+        })
+        .expect(201);
+      const { id: ballotId } = opened.body as { id: string };
+      for (const cookie of [s.mariaCookie, s.joaoCookie]) {
+        await http()
+          .post(`/ballots/${ballotId}/votes`)
+          .set("Cookie", cookie)
+          .send({ vote: "yes" })
+          .expect(204);
+      }
+      const written = await conn.db
+        .select()
+        .from(entries)
+        .where(eq(entries.createdByBallotId, ballotId));
+      expect(written).toHaveLength(2);
+      expect(written.find((row) => row.reversalOf !== null)?.reversalOf).toBe(
+        originalId,
+      );
+      const replacement = written.find((row) => row.reversalOf === null);
+      const details = await http()
+        .get(`/entries/${replacement!.id}`)
+        .set("Cookie", s.joaoCookie)
+        .expect(200);
+      expect(details.body).toMatchObject({
+        type,
+        project: { id: s.projectId },
+        amountCents: corrected.amountCents,
+        occurredOn: corrected.occurredOn,
+        accrualOn: corrected.accrualOn,
+        description: corrected.description,
+      });
+    },
+  );
+
   it("maps validation, permission, conflict, and unprocessable errors properly", async () => {
     const s = await seed("Erros");
     const entryId = await s.recordExpense("Areia");

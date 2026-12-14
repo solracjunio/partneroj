@@ -207,7 +207,7 @@ const accountLabels = {
   reimbursement: "Qual conta pagou",
 };
 
-function MovementSides({
+export function MovementSides({
   kind,
   options,
   draft,
@@ -378,7 +378,7 @@ function movementProblem(
   }
 }
 
-function OptionField({
+export function OptionField({
   label,
   options,
   value,

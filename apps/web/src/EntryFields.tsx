@@ -9,13 +9,17 @@ export function EntryFields({
   onChange,
   problems = {},
   descriptionHint,
+  dateLabel = "Data",
+  descriptionOptional = "(se quiser)",
   children,
 }: {
   draft: BasicDraft;
-  today: string;
+  today?: string;
   onChange: (fields: Partial<BasicDraft>) => void;
   problems?: Problems;
   descriptionHint?: string;
+  dateLabel?: string;
+  descriptionOptional?: string;
   children: ReactNode;
 }) {
   return (
@@ -41,7 +45,7 @@ export function EntryFields({
       </div>
       {children}
       <div className="field">
-        <label htmlFor="occurred-on">Data</label>
+        <label htmlFor="occurred-on">{dateLabel}</label>
         <input
           id="occurred-on"
           type="date"
@@ -59,7 +63,7 @@ export function EntryFields({
       </div>
       <div className="field">
         <label htmlFor="description">
-          Descrição <span className="muted">(se quiser)</span>
+          Descrição <span className="muted">{descriptionOptional}</span>
         </label>
         <input
           id="description"

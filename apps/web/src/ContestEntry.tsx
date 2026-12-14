@@ -1,28 +1,45 @@
-import type { Choice, EntryDetails } from "@partneroj/contracts";
+import type { EntryDetails, OpenEntryBallotBody } from "@partneroj/contracts";
 import { useState } from "react";
 
-import { api, type Failure } from "./api";
+import { api } from "./api";
 import {
   canCorrect,
   type ContestMode,
   type ContestProblem,
-  contestFailureText,
+  contestFailure,
   contestProblemText,
+  isMovement,
   readContest,
 } from "./contest";
-import { type ExpenseDraft, formatDate, localDate } from "./expenseDraft";
+import {
+  type CorrectionDraft,
+  type CorrectionOptions,
+  CorrectionContext,
+  correctionDraftOf,
+  ContestMovementFields,
+  hasCategory,
+  loadCorrectionOptions,
+  retainAvailableChoices,
+} from "./ContestMovementFields";
+import { ContestNotice, type ContestStep } from "./ContestNotice";
+import { ContestReview } from "./ContestReview";
+import { EntryFields } from "./EntryFields";
+import type { MovementOption } from "./movementOptions";
 import { ballotLink } from "./routes";
 
-type Step =
-  | { step: "closed" }
-  | { step: "asking"; problems: ContestProblem[] }
-  | { step: "sending" }
-  | { step: "done" }
-  | { step: "failed"; failure: Failure };
-
-type Categories =
+type Options =
   | { status: "idle" | "loading" | "failed" }
-  | { status: "ready"; choices: Choice[] };
+  | { status: "ready"; choices: CorrectionOptions; stale?: boolean };
+
+function canReview(options: Options) {
+  return options.status === "ready" && !options.stale;
+}
+
+function needsOptions(options: Options) {
+  return (
+    options.status === "idle" || (options.status === "ready" && options.stale)
+  );
+}
 
 /**
  * "Discordo deste lançamento": archive it or propose a correction, with a
@@ -38,54 +55,113 @@ export function ContestEntry({
   /** Reloads the entry: the screen shows the server's state. */
   onChanged: () => Promise<void>;
 }) {
-  const [state, setState] = useState<Step>({ step: "closed" });
+  const [state, setState] = useState<ContestStep>({ step: "closed" });
   const [mode, setMode] = useState<ContestMode>("archive");
   const [reason, setReason] = useState("");
-  const [draft, setDraft] = useState<ExpenseDraft>(() => draftOf(entry));
-  const [categories, setCategories] = useState<Categories>({ status: "idle" });
+  const [draft, setDraft] = useState(() => correctionDraftOf(entry));
+  const [options, setOptions] = useState<Options>({ status: "idle" });
+  const [review, setReview] = useState<OpenEntryBallotBody | null>(null);
 
-  async function loadCategories() {
-    setCategories({ status: "loading" });
-    const result = await api.categories();
-    if (!result.ok) {
-      setCategories({ status: "failed" });
+  async function loadOptions() {
+    setOptions({ status: "loading" });
+    const result = await loadCorrectionOptions(entry.type);
+    if (!result) {
+      setOptions({ status: "failed" });
       return;
     }
-    setCategories({ status: "ready", choices: result.value });
-    setDraft((d) =>
-      result.value.some((choice) => choice.id === d.categoryId)
-        ? d
-        : { ...d, categoryId: null },
+    setOptions({ status: "ready", choices: result });
+    setDraft((d) => retainAvailableChoices(d, entry, result));
+    setState((current) =>
+      current.step === "asking" && current.refreshOptions
+        ? {
+            ...current,
+            refreshOptions: false,
+            message:
+              "Opções atualizadas. Confira as escolhas antes de revisar.",
+          }
+        : current,
     );
   }
 
   function choose(next: ContestMode) {
     setMode(next);
-    if (next === "correct" && categories.status === "idle")
-      void loadCategories();
+    if (next === "correct" && needsOptions(options)) void loadOptions();
   }
 
-  async function send() {
+  function prepare() {
+    if (mode === "correct" && !canReview(options)) return;
+    if (
+      mode === "correct" &&
+      options.status === "ready" &&
+      hasCategory(entry.type) &&
+      draft.categoryId !== null &&
+      !options.choices.categories.some(({ id }) => id === draft.categoryId)
+    ) {
+      return setState({ step: "asking", problems: ["category"] });
+    }
     const read = readContest(entry, { mode, reason, draft });
     if (!read.ok) return setState({ step: "asking", problems: read.problems });
+    if (read.body.proposal.kind === "correct") setReview(read.body);
+    else void send(read.body);
+  }
+
+  async function send(body: OpenEntryBallotBody) {
     setState({ step: "sending" });
-    const result = await api.openBallot(entry.id, read.body);
-    setState(
-      result.ok
-        ? { step: "done" }
-        : { step: "failed", failure: result.failure },
-    );
-    // Opened now, or someone got there first (409): the screen shows the
-    // server's state either way, never a guess of it.
-    if (result.ok || result.failure === "conflict") await onChanged();
+    const result = await api.openBallot(entry.id, body);
+    setReview(null);
+    if (result.ok) {
+      setState({ step: "done", ballotId: result.value.id });
+      await onChanged();
+      return;
+    }
+    if (result.failure === "offline" || result.failure === "error") {
+      setState({ step: "uncertain", checking: false });
+      return;
+    }
+    showRefusal(result);
+    // Someone else may have opened a ballot or the original may now be blocked.
+    if (result.failure === "conflict") await onChanged();
+  }
+
+  function showRefusal(result: Parameters<typeof contestFailure>[0]) {
+    const refreshOptions =
+      result.reason === "account-not-found" ||
+      result.reason === "category-not-found";
+    if (refreshOptions)
+      setOptions((current) =>
+        current.status === "ready" ? { ...current, stale: true } : current,
+      );
+    setState({
+      step: "asking",
+      problems: [],
+      message: contestFailure(result),
+      refreshOptions,
+    });
+  }
+
+  async function verify() {
+    setState({ step: "uncertain", checking: true });
+    const result = await api.entry(entry.id);
+    if (!result.ok) return setState({ step: "uncertain", checking: false });
+    if (result.value.openBallotId !== null)
+      return setState({ step: "done", ballotId: result.value.openBallotId });
+    if (!result.value.canContest) return setState({ step: "blocked" });
+    setState({
+      step: "asking",
+      problems: [],
+      message:
+        "Nenhuma votação aberta. Confira os dados antes de tentar de novo.",
+    });
   }
 
   const asking = state.step === "asking" || state.step === "sending";
+  const ballotId =
+    entry.openBallotId ?? (state.step === "done" ? state.ballotId : null);
   return (
     <>
-      {entry.openBallotId !== null && (
+      {ballotId !== null && (
         <p>
-          <a className="entry-link" href={ballotLink(entry.openBallotId)}>
+          <a className="entry-link" href={ballotLink(ballotId)}>
             Há uma votação sobre este lançamento. Ver e votar ▸
           </a>
         </p>
@@ -95,37 +171,51 @@ export function ContestEntry({
           Votação aberta. Os outros sócios foram avisados.
         </p>
       )}
-      {state.step === "failed" && (
-        <p role="alert" className="problem">
-          {contestFailureText[state.failure]}
-        </p>
-      )}
-      {entry.canContest && !asking && (
+      <ContestNotice
+        state={state}
+        onVerify={() => void verify()}
+        optionsReady={options.status === "ready"}
+        onRefreshOptions={() => void loadOptions()}
+      />
+      {entry.canContest && state.step === "closed" && (
         <div className="actions">
           <button
             type="button"
             className="secondary"
-            onClick={() => setState({ step: "asking", problems: [] })}
+            onClick={() => {
+              setState({ step: "asking", problems: [] });
+              choose(mode);
+            }}
           >
             Discordo deste lançamento
           </button>
         </div>
       )}
-      {entry.canContest && asking && (
+      {entry.canContest && asking && review === null && (
         <ContestForm
           entry={entry}
           mode={mode}
           reason={reason}
           draft={draft}
-          categories={categories}
+          options={options}
           problems={state.step === "asking" ? state.problems : []}
           sending={state.step === "sending"}
           onMode={choose}
-          onRetryCategories={() => void loadCategories()}
+          onRetryOptions={() => void loadOptions()}
           onReason={setReason}
           onDraft={(change) => setDraft((d) => ({ ...d, ...change }))}
-          onSend={() => void send()}
+          onSend={prepare}
           onCancel={() => setState({ step: "closed" })}
+        />
+      )}
+      {entry.canContest && review !== null && (
+        <ContestReview
+          original={entry}
+          body={review}
+          options={options.status === "ready" ? options.choices : null}
+          sending={state.step === "sending"}
+          onConfirm={() => void send(review)}
+          onEdit={() => setReview(null)}
         />
       )}
     </>
@@ -138,35 +228,24 @@ const passesWhen: Record<EntryDetails["ballotRule"], string> = {
   unanimity: "Se todos concordarem",
 };
 
-function draftOf(entry: EntryDetails): ExpenseDraft {
-  const cents = entry.amountCents.replace(/^-/, "");
-  const padded = cents.padStart(3, "0");
-  return {
-    amount: `${padded.slice(0, -2)},${padded.slice(-2)}`,
-    categoryId: entry.categoryId,
-    occurredOn: entry.occurredOn || localDate(new Date()),
-    description: entry.description ?? "",
-  };
-}
-
 interface FormProps {
   entry: EntryDetails;
   mode: ContestMode;
   reason: string;
-  draft: ExpenseDraft;
-  categories: Categories;
+  draft: CorrectionDraft;
+  options: Options;
   problems: ContestProblem[];
   sending: boolean;
   onMode: (mode: ContestMode) => void;
-  onRetryCategories: () => void;
+  onRetryOptions: () => void;
   onReason: (reason: string) => void;
-  onDraft: (change: Partial<ExpenseDraft>) => void;
+  onDraft: (change: Partial<CorrectionDraft>) => void;
   onSend: () => void;
   onCancel: () => void;
 }
 
 function ContestForm(props: FormProps) {
-  const { entry, mode, problems, sending, categories } = props;
+  const { entry, mode, problems, sending, options } = props;
   const has = (p: ContestProblem) => problems.includes(p);
   return (
     <div className="undo">
@@ -189,30 +268,14 @@ function ContestForm(props: FormProps) {
               checked={mode === "correct"}
               onChange={() => props.onMode("correct")}
             />{" "}
-            Corrigir os dados do gasto
+            {entry.type === "expense"
+              ? "Corrigir os dados do gasto"
+              : "Corrigir os dados do lançamento"}
           </label>
         )}
       </fieldset>
 
-      {mode === "correct" &&
-        (categories.status === "ready" ? (
-          <CorrectionFields {...props} choices={categories.choices} has={has} />
-        ) : categories.status === "failed" ? (
-          <div className="actions">
-            <p role="alert" className="problem">
-              Não foi possível carregar as categorias.
-            </p>
-            <button
-              type="button"
-              className="secondary"
-              onClick={props.onRetryCategories}
-            >
-              Tentar de novo
-            </button>
-          </div>
-        ) : (
-          <p role="status">Carregando categorias…</p>
-        ))}
+      {mode === "correct" && <CorrectionEditor {...props} has={has} />}
 
       <div className="field">
         <label htmlFor="contest-reason">Por que você discorda?</label>
@@ -238,12 +301,14 @@ function ContestForm(props: FormProps) {
         <button
           type="button"
           className="primary"
-          disabled={
-            sending || (mode === "correct" && categories.status !== "ready")
-          }
+          disabled={sending || (mode === "correct" && !canReview(options))}
           onClick={props.onSend}
         >
-          {sending ? "Abrindo…" : "Confirmar: abrir votação"}
+          {sending
+            ? "Abrindo…"
+            : mode === "correct"
+              ? "Revisar correção"
+              : "Confirmar: abrir votação"}
         </button>
         <button
           type="button"
@@ -258,6 +323,42 @@ function ContestForm(props: FormProps) {
   );
 }
 
+function CorrectionEditor(
+  props: FormProps & { has: (p: ContestProblem) => boolean },
+) {
+  const { options, entry } = props;
+  if (options.status === "ready") {
+    return isMovement(entry.type) ? (
+      <ContestMovementFields
+        entry={entry}
+        kind={entry.type}
+        draft={props.draft}
+        options={options.choices}
+        has={props.has}
+        onChange={props.onDraft}
+      />
+    ) : (
+      <CorrectionFields {...props} choices={options.choices.categories} />
+    );
+  }
+  if (options.status !== "failed")
+    return <p role="status">Carregando opções…</p>;
+  return (
+    <div className="actions">
+      <p role="alert" className="problem">
+        Não foi possível carregar as opções da correção.
+      </p>
+      <button
+        type="button"
+        className="secondary"
+        onClick={props.onRetryOptions}
+      >
+        Tentar de novo
+      </button>
+    </div>
+  );
+}
+
 function CorrectionFields({
   entry,
   draft,
@@ -265,74 +366,54 @@ function CorrectionFields({
   sending,
   onDraft,
   has,
-}: FormProps & { choices: Choice[]; has: (p: ContestProblem) => boolean }) {
+}: FormProps & {
+  choices: MovementOption[];
+  has: (p: ContestProblem) => boolean;
+}) {
   return (
     <fieldset disabled={sending}>
       <legend>Como deveria ser</legend>
-      <p className="muted">
-        Projeto: {entry.project.name}. Competência mantida:{" "}
-        {formatDate(entry.accrualOn)}.
-      </p>
-      <div className="field">
-        <label htmlFor="contest-amount">Valor (R$)</label>
-        <input
-          id="contest-amount"
-          inputMode="decimal"
-          value={draft.amount}
-          aria-invalid={has("amount")}
-          onChange={(e) => onDraft({ amount: e.target.value })}
-        />
-        {has("amount") && (
-          <p className="problem">{contestProblemText.amount}</p>
-        )}
-      </div>
-      <div className="field">
-        <label htmlFor="contest-category">O que foi</label>
-        {entry.category &&
-          !choices.some((choice) => choice.id === entry.categoryId) && (
-            <p className="muted">
-              A categoria original ({entry.category}) não está mais disponível.
-              Escolha outra.
-            </p>
+      <CorrectionContext entry={entry} />
+      <EntryFields
+        draft={draft}
+        onChange={onDraft}
+        dateLabel="Dia do gasto"
+        descriptionOptional="(opcional)"
+        problems={{
+          amount: has("amount") ? contestProblemText.amount : undefined,
+          occurredOn: has("date") ? contestProblemText.date : undefined,
+          description: has("description")
+            ? contestProblemText.description
+            : undefined,
+        }}
+      >
+        <div className="field">
+          <label htmlFor="contest-category">O que foi</label>
+          {entry.category &&
+            !choices.some((choice) => choice.id === entry.categoryId) && (
+              <p className="muted">
+                A categoria original ({entry.category}) não está mais
+                disponível. Escolha outra.
+              </p>
+            )}
+          <select
+            id="contest-category"
+            value={draft.categoryId ?? ""}
+            aria-invalid={has("category")}
+            onChange={(e) => onDraft({ categoryId: e.target.value || null })}
+          >
+            <option value="">Escolha…</option>
+            {choices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {has("category") && (
+            <p className="problem">{contestProblemText.category}</p>
           )}
-        <select
-          id="contest-category"
-          value={draft.categoryId ?? ""}
-          aria-invalid={has("category")}
-          onChange={(e) => onDraft({ categoryId: e.target.value || null })}
-        >
-          <option value="">Escolha…</option>
-          {choices.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        {has("category") && (
-          <p className="problem">{contestProblemText.category}</p>
-        )}
-      </div>
-      <div className="field">
-        <label htmlFor="contest-date">Dia do gasto</label>
-        <input
-          id="contest-date"
-          type="date"
-          value={draft.occurredOn}
-          aria-invalid={has("date")}
-          onChange={(e) => onDraft({ occurredOn: e.target.value })}
-        />
-        {has("date") && <p className="problem">{contestProblemText.date}</p>}
-      </div>
-      <div className="field">
-        <label htmlFor="contest-description">Descrição (opcional)</label>
-        <input
-          id="contest-description"
-          maxLength={200}
-          value={draft.description}
-          aria-invalid={has("description")}
-          onChange={(e) => onDraft({ description: e.target.value })}
-        />
-      </div>
+        </div>
+      </EntryFields>
     </fieldset>
   );
 }

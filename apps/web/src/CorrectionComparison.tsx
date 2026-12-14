@@ -6,6 +6,19 @@ import type {
 import { formatDate } from "./expenseDraft";
 import { formatCents } from "./money";
 
+export type ComparisonProposal = Pick<
+  BallotProposedEntryDetails,
+  | "amountCents"
+  | "occurredOn"
+  | "accrualOn"
+  | "description"
+  | "fromAccount"
+  | "fromMember"
+  | "toAccount"
+  | "toMember"
+  | "category"
+>;
+
 function side(
   account: { name: string } | null,
   member: { name: string } | null,
@@ -19,7 +32,7 @@ export function CorrectionComparison({
   proposal,
 }: {
   original: EntryDetails | null;
-  proposal: BallotProposedEntryDetails;
+  proposal: ComparisonProposal;
 }) {
   const rows = [
     [
