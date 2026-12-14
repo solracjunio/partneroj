@@ -6,14 +6,14 @@ Visão geral do projeto no [`README.md`](README.md); decisões em [`docs/adr/`](
 
 ## Bloco em andamento
 
-Bloco 4: o desenho, a ordem dos PRs e o que já foi feito estão em [`docs/bloco-4.md`](docs/bloco-4.md). Leia antes de começar e marque a caixa no PR que fechar um item.
+Nenhum: o [bloco 5](docs/bloco-5.md) foi fechado em 14/12/2026 e o bloco 6 ainda não foi desenhado. Quando houver desenho, aponte para ele aqui, leia antes de começar e marque a caixa no PR que fechar um item.
 
 ## Fechamento de bloco
 
 Quando o último item do bloco entrar no `main`, o bloco ainda não acabou. Comece o fechamento sem esperar pedido, nesta ordem, e diga o que ficou pendente:
 
-1. **Teste no navegador** das telas novas, com a API no ar (use o roteiro de teste manual do bloco, se houver).
-2. **Deploy:** o desenvolvedor roda; confira o resultado de fora.
+1. **Deploy:** o desenvolvedor roda; confira o resultado de fora.
+2. **Teste no navegador** das telas novas, depois do deploy (use o roteiro de teste manual do bloco, se houver).
 3. **Hotspots:** rode `pnpm hotspots`, leia por que os 5 primeiros mudaram e só divida um arquivo se os motivos forem de assuntos diferentes.
 4. **Resumo de estudo** do bloco, com rótulos: tese, argumentos, exemplos, causa → consequência e um resumo em 3 frases.
 5. **Quiz** de 5 perguntas, de preferência de múltipla escolha ([ADR 0003](docs/adr/0003-uso-de-ia-no-desenvolvimento.md)). Faça as perguntas e espere as respostas; com menos de 3 acertos, o bloco seguinte é em modo Learning.
