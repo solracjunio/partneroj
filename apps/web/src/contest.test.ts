@@ -44,14 +44,102 @@ const draft = {
 };
 
 describe("canCorrect", () => {
-  it("only offers a correction for an expense paid from a pocket", () => {
+  it("keeps account expenses and unsupported types out of correction", () => {
     expect(canCorrect(entry())).toBe(true);
     expect(canCorrect(entry({ paidBy: null }))).toBe(false);
-    expect(canCorrect(entry({ type: "income" }))).toBe(false);
+    expect(canCorrect(entry({ type: "income" }))).toBe(true);
+    expect(canCorrect(entry({ type: "unknown" }))).toBe(false);
   });
 });
 
 describe("readContest", () => {
+  it("proposes a transfer without a project ID or a redundant accrual date", () => {
+    const accountId = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a12";
+    const toAccountId = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a13";
+    const movement = {
+      ...draft,
+      accountId,
+      toAccountId,
+      memberId: "",
+      destination: "",
+    };
+    expect(
+      readContest(entry({ type: "transfer", paidBy: null }), {
+        mode: "correct",
+        reason: "conta equivocada",
+        draft: movement,
+      }),
+    ).toEqual({
+      ok: true,
+      body: {
+        reason: "conta equivocada",
+        proposal: {
+          kind: "correct",
+          entry: {
+            type: "transfer",
+            amountCents: "12050",
+            occurredOn: "2027-01-10",
+            description: "cimento",
+            fromAccountId: accountId,
+            toAccountId,
+          },
+        },
+      },
+    });
+  });
+
+  const accountId = "0196f3a2-7c1e-7b3d-9a4f-2e8c5d6b1a12";
+  it.each([
+    { type: "contribution", sides: { accountId, memberId: joao.id } },
+    { type: "withdrawal", sides: { accountId, memberId: joao.id } },
+    { type: "reimbursement", sides: { accountId, memberId: joao.id } },
+    {
+      type: "income",
+      destination: "account",
+      sides: { to: { accountId }, categoryId: category },
+    },
+    {
+      type: "income",
+      destination: "pocket",
+      sides: { to: { memberId: joao.id }, categoryId: category },
+    },
+    { type: "in-kind", sides: { memberId: joao.id, categoryId: category } },
+  ])(
+    "proposes $type $destination with exactly its own sides",
+    ({ type, sides, destination }) => {
+      const movement = {
+        ...draft,
+        accountId,
+        toAccountId: accountId,
+        memberId: joao.id,
+        destination,
+      };
+      expect(
+        readContest(entry({ type, accrualOn: "2027-01-01" }), {
+          mode: "correct",
+          reason: "ajuste",
+          draft: movement,
+        }),
+      ).toEqual({
+        ok: true,
+        body: {
+          reason: "ajuste",
+          proposal: {
+            kind: "correct",
+            entry: {
+              type,
+              amountCents: "12050",
+              occurredOn: "2027-01-10",
+              accrualOn: "2027-01-01",
+              description: "cimento",
+              ...sides,
+            },
+          },
+        },
+      });
+    },
+  );
+
   it("archives with the reason trimmed", () => {
     expect(
       readContest(entry(), {
@@ -87,7 +175,6 @@ describe("readContest", () => {
             type: "expense",
             amountCents: "12050",
             occurredOn: "2027-01-10",
-            accrualOn: "2027-01-11",
             description: "cimento",
             from: { memberId: joao.id },
             categoryId: category,

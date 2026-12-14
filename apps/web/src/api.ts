@@ -162,14 +162,30 @@ async function readMovement(
       ? { ok: true, value: saved }
       : { ok: false, failure: "error" };
   }
+  return readRefusal(response);
+}
+
+async function readRefusal(
+  response: Response,
+): Promise<Extract<Result<never>, { ok: false }>> {
   const failure = failureOf(response.status);
-  if (response.status !== 409 && response.status !== 422) return failure;
+  if (![403, 409, 422].includes(response.status)) return failure;
   const body = await json<{ message?: unknown } | null>(response).catch(
     () => null,
   );
   return typeof body?.message === "string"
     ? { ...failure, reason: body.message }
     : failure;
+}
+
+async function readOpenedBallot(
+  response: Response,
+): Promise<Result<OpenedBallot>> {
+  if (!response.ok) return readRefusal(response);
+  const ballot = await json<OpenedBallot | null>(response).catch(() => null);
+  return typeof ballot?.id === "string"
+    ? { ok: true, value: ballot }
+    : { ok: false, failure: "error" };
 }
 
 const movementPaths = {
@@ -329,14 +345,14 @@ export const api = {
 
   /** "Discordo deste lançamento": opens the ballot; 409 when it can't be. */
   openBallot: (entryId: string, body: OpenEntryBallotBody) =>
-    call(
+    request(
       `/entries/${encodeURIComponent(entryId)}/ballots`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       },
-      json<OpenedBallot>,
+      readOpenedBallot,
     ),
 
   memberBallotCandidates: () =>
