@@ -6,7 +6,7 @@ Visão geral do projeto no [`README.md`](README.md); decisões em [`docs/adr/`](
 
 ## Bloco em andamento
 
-Nenhum: o [bloco 5](docs/bloco-5.md) foi fechado em 14/12/2026 e o bloco 6 ainda não foi desenhado. Quando houver desenho, aponte para ele aqui, leia antes de começar e marque a caixa no PR que fechar um item.
+[Bloco 5B](docs/bloco-5b.md): contas e categorias, relatórios e acerto no app. Leia o desenho antes de começar e marque a caixa no PR que fechar um item.
 
 ## Fechamento de bloco
 
