@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.17.2/.schema/devbox.schema.json",
   "packages": [
-    "nodejs@26",
+    "github:NixOS/nixpkgs/416317f41bc59b0142bcd338b05063d7e54d3606#nodejs_26",
     "pnpm@12",
     "typescript-language-server@5.3.0",
     "mcp-language-server@0.1.1"

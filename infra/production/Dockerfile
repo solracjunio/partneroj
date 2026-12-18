@@ -3,7 +3,7 @@
 # Three targets: `app` (API, worker and the migrate step share it), `web`
 # (Caddy with the built front end and the prototype baked in) and `backup`.
 
-FROM node:26-alpine AS pnpm
+FROM node:26.15.1-alpine AS pnpm
 # Node 25+ no longer ships corepack. Keep in sync with "packageManager".
 RUN npm install --global pnpm@12.9.0
 WORKDIR /repo
