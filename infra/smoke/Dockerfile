@@ -1,5 +1,5 @@
 # No dependencies: only node:crypto, node:http and fetch.
-FROM node:26-alpine
+FROM node:26.15.1-alpine
 WORKDIR /app
 COPY endpoints.js vapid.js server.js send.js ./
 COPY public ./public

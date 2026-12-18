@@ -1,5 +1,5 @@
 # No dependencies: only node:fs and node:http.
-FROM node:26-alpine
+FROM node:26.15.1-alpine
 WORKDIR /app
 COPY collector.js ./
 USER node

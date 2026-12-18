@@ -28,8 +28,8 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          # Keep in sync with devbox.json (nodejs@26).
-          node-version: 26
+          # Keep in sync with devbox.json and the Node Docker images.
+          node-version: "26.15.1"
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
