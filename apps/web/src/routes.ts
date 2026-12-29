@@ -14,6 +14,7 @@ export type Route =
   | { page: "ballot"; id: string }
   | { page: "invite"; token: string }
   | { page: "members" }
+  | { page: "choices" }
   | { page: "member"; id: string }
   | { page: "not-found" };
 
@@ -46,6 +47,7 @@ const staticRoutes = new Map<string, Route>([
   ["/auditoria", { page: "audit" }],
   ["/saldos", { page: "balances" }],
   ["/membros", { page: "members" }],
+  ["/contas-e-categorias", { page: "choices" }],
   ["/votacoes", { page: "ballots" }],
 ]);
 
