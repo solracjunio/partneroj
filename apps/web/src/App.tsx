@@ -4,6 +4,7 @@ import { AuditPage } from "./AuditPage";
 import { BalancesPage } from "./BalancesPage";
 import { BallotPage } from "./BallotPage";
 import { BallotsPage } from "./BallotsPage";
+import { ChoicesPage } from "./ChoicesPage";
 import { EntryPage } from "./EntryPage";
 import { ExpenseForm } from "./ExpenseForm";
 import { FeedPage } from "./FeedPage";
@@ -12,7 +13,7 @@ import { InvitePage } from "./InvitePage";
 import { MemberPage, MembersPage } from "./MembersPage";
 import { MovementPicker } from "./MovementPicker";
 import { MovementAccess, MovementPage } from "./MovementPage";
-import { matchRoute } from "./routes";
+import { matchRoute, type Route } from "./routes";
 
 export function App() {
   const [pathname, setPathname] = useState(window.location.pathname);
@@ -46,8 +47,7 @@ export function App() {
       {route.page === "ballots" && <BallotsPage />}
       {route.page === "ballot" && <BallotPage key={route.id} id={route.id} />}
       {route.page === "invite" && <InvitePage token={route.token} />}
-      {route.page === "members" && <MembersPage />}
-      {route.page === "member" && <MemberPage key={route.id} id={route.id} />}
+      <AdminScreens route={route} />
       {route.page === "not-found" && (
         <section>
           <h1>Página não encontrada</h1>
@@ -58,4 +58,13 @@ export function App() {
       )}
     </main>
   );
+}
+
+/** The pages only an admin uses (plan section 5, "Administração"). */
+function AdminScreens({ route }: { route: Route }) {
+  if (route.page === "members") return <MembersPage />;
+  if (route.page === "member") {
+    return <MemberPage key={route.id} id={route.id} />;
+  }
+  return route.page === "choices" ? <ChoicesPage /> : null;
 }

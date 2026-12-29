@@ -96,13 +96,21 @@ export function HomePage() {
             Auditoria ▸
           </a>
         </p>
-        {/* Plan section 5, "Administração": only admins manage access. */}
+        {/* Plan section 5, "Administração": only admins manage
+            access, accounts and categories. */}
         {me.value.role === "admin" && (
-          <p>
-            <a className="entry-link" href="/membros">
-              Membros e convites ▸
-            </a>
-          </p>
+          <>
+            <p>
+              <a className="entry-link" href="/membros">
+                Membros e convites ▸
+              </a>
+            </p>
+            <p>
+              <a className="entry-link" href="/contas-e-categorias">
+                Contas e categorias ▸
+              </a>
+            </p>
+          </>
         )}
         <InstallCard />
         <NotificationsCard />
