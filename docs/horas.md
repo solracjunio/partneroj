@@ -87,6 +87,10 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 14/12/2026 | 5B | 0,40 h* | Desenho do bloco: contas e categorias, relatórios e acerto no app, em `docs/bloco-5b.md`, com as lacunas apontadas por um agente à parte e a chave Pix fora do app (PR #197). Tempo estimado pelo log da sessão | Sim |
 | 29/12/2026 | 5B | 0,58 h* | Item 1 do bloco 5B: tela de contas e categorias, só para o administrador, com criar, renomear, arquivar e restaurar; testes antes do código e deploy rodado pelo autor e conferido de fora. Teste no celular pendente (PR #199). Tempo estimado pelo log da sessão | Sim |
 | 29/12/2026 | 5B | 0,63 h* | Item 2 do bloco 5B: rotas de gastos por categoria e de fluxo mensal, com a soma no domínio; a CI pegou a pasta nova ignorada pelo `.gitignore` e um caso sem teste na mutação. Deploy rodado pelo autor e conferido de fora (PR #200). Tempo estimado pelo log da sessão | Sim |
+| 29/12/2026 | 5B | 0,28 h* | Item 3 do bloco 5B: tela de relatórios, com gastos por categoria e fluxo mensal; deploy rodado pelo autor e conferido de fora (PR #202). Tempo estimado pelo log da sessão | Sim |
+| 29/12/2026 | 5B | 0,37 h* | Item 4 do bloco 5B: tela do acerto, com confirmação antes de anunciar, tipo do projeto na API e o motivo da recusa nas telas de gasto e de desfazer; um teste pegou o botão preso em "Anunciando…"; deploy rodado pelo autor e conferido de fora (PR #203). Tempo estimado pelo log da sessão | Sim |
+| 29/12/2026 | Manutenção | 0,27 h* | Divisão dos dois maiores hotspots da API, o controller de lançamentos e o documento OpenAPI, sem mudar o comportamento; deploy rodado pelo autor e conferido de fora (PR #204). Tempo estimado pelo log da sessão | Sim |
+| 29/12/2026 | 5B | 0,25 h* | Fechamento do bloco: deploy conferido de fora, hotspots, resumo de estudo e quiz do bloco (3/5; errou que o fluxo mensal usa a competência, não a data do pagamento, e que o desfazer grava um estorno de valor invertido que se anula na soma). Teste das telas novas no celular pendente. Tempo estimado pelo log da sessão | Sim |
 
 ## Total por bloco
 
@@ -100,7 +104,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
 | 4. Lançamentos, votação e notificações | 40 h | 10,06 h |
 | 5. Registrar e corrigir lançamentos no app | — | 2,25 h |
-| 5B. Contas, relatórios e acerto no app | — | 1,61 h |
+| 5B. Contas, relatórios e acerto no app | — | 2,51 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
-| Manutenção (fora do plano) | — | 9,86 h |
+| Manutenção (fora do plano) | — | 10,13 h |
