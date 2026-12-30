@@ -36,7 +36,7 @@ it("opens the screen of the address and follows navigate()", async () => {
   window.history.replaceState(null, "", "/");
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole("button", { name: "Atividades" }));
+  await user.click(await screen.findByRole("link", { name: "Atividades" }));
   expect(
     await screen.findByRole("heading", { name: "Atividades" }),
   ).toBeTruthy();

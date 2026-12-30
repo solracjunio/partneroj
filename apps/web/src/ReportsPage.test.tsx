@@ -143,6 +143,6 @@ it("links to the reports from a reader's home", async () => {
   window.history.replaceState(null, "", "/");
   render(<App />);
 
-  const link = await screen.findByRole("link", { name: "Relatórios ▸" });
+  const link = await screen.findByRole("link", { name: "Relatórios" });
   expect(link.getAttribute("href")).toBe("/relatorios");
 });

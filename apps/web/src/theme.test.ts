@@ -71,7 +71,7 @@ describe.each([
     ]);
   };
 
-  it.each(["text", "muted", "accent", "problem"])(
+  it.each(["text", "muted", "accent", "problem", "ok"])(
     "keeps --%s readable everywhere",
     (name) => {
       for (const behind of backdrops()) {
