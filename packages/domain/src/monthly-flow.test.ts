@@ -43,6 +43,20 @@ describe("monthlyFlow", () => {
     ]);
   });
 
+  it("keeps a month with only income", () => {
+    expect(
+      monthlyFlow([
+        {
+          id: "i1",
+          type: "income",
+          amount: 50n,
+          accrualOn: "2027-03-05",
+          to: { account: "bank" },
+        },
+      ]),
+    ).toEqual([{ month: "2027-03", expense: 0n, income: 50n, inKind: 0n }]);
+  });
+
   it("leaves out money that only moves between partners and accounts", () => {
     const side = { accrualOn: "2027-01-12", amount: 10n };
     const moved = { ...side, partner: "A", account: "bank" };
