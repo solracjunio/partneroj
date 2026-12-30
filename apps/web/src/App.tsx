@@ -13,6 +13,7 @@ import { InvitePage } from "./InvitePage";
 import { MemberPage, MembersPage } from "./MembersPage";
 import { MovementPicker } from "./MovementPicker";
 import { MovementAccess, MovementPage } from "./MovementPage";
+import { ReportsPage } from "./ReportsPage";
 import { matchRoute, type Route } from "./routes";
 
 export function App() {
@@ -43,6 +44,7 @@ export function App() {
       {route.page === "feed" && <FeedPage />}
       {route.page === "audit" && <AuditPage />}
       {route.page === "balances" && <BalancesPage />}
+      {route.page === "reports" && <ReportsPage />}
       {route.page === "entry" && <EntryPage key={route.id} id={route.id} />}
       {route.page === "ballots" && <BallotsPage />}
       {route.page === "ballot" && <BallotPage key={route.id} id={route.id} />}

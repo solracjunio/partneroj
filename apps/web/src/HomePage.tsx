@@ -87,6 +87,11 @@ export function HomePage() {
           <BalanceSummary balances={balances} memberId={me.value.memberId} />
         )}
         <p>
+          <a className="entry-link" href="/relatorios">
+            Relatórios ▸
+          </a>
+        </p>
+        <p>
           <a className="entry-link" href="/votacoes">
             Votações ▸
           </a>

@@ -9,6 +9,7 @@ export type Route =
   | { page: "feed" }
   | { page: "audit" }
   | { page: "balances" }
+  | { page: "reports" }
   | { page: "entry"; id: string }
   | { page: "ballots" }
   | { page: "ballot"; id: string }
@@ -46,6 +47,7 @@ const staticRoutes = new Map<string, Route>([
   ["/atividades", { page: "feed" }],
   ["/auditoria", { page: "audit" }],
   ["/saldos", { page: "balances" }],
+  ["/relatorios", { page: "reports" }],
   ["/membros", { page: "members" }],
   ["/contas-e-categorias", { page: "choices" }],
   ["/votacoes", { page: "ballots" }],
