@@ -1,12 +1,10 @@
 import {
-  BadRequestException,
-  Body,
   ConflictException,
+  Body,
   Controller,
   ForbiddenException,
   Get,
   Header,
-  Headers,
   Inject,
   NotFoundException,
   Param,
@@ -15,36 +13,16 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
-  type CurrentProject,
   type EntryDetails,
-  idempotencyKey,
-  newExpense,
-  type NewAccountEntry,
-  newAccountEntry,
-  type NewExpense,
-  newIncome,
-  type NewIncome,
-  newInKindContribution,
-  type NewInKindContribution,
-  newReimbursement,
-  newTransfer,
-  type NewTransfer,
-  type RecordedExpense,
   type RecordedReversal,
   reverseEntryBody,
   type ReverseEntryBody,
 } from "@partneroj/contracts";
 import {
-  AccountEntryRefused,
-  type AccountMovement,
   closeDueBallotForEntry,
-  currentProject,
   type Database,
   findEntryDetails,
-  ExpenseRefused,
   type PgBoss,
-  recordAccountEntry,
-  recordExpense,
   ReversalRefused,
   reverseEntry,
   type SessionMember,
@@ -57,10 +35,8 @@ import { mayAddReceipt } from "../receipts/rules.js";
 import { isUuid } from "../validation/uuid.js";
 import { ZodBody } from "../validation/zod-body.pipe.js";
 
-type MovementBody = AccountMovement &
-  Omit<NewAccountEntry, "accountId" | "memberId">;
-
-@Controller()
+/** One entry that exists: reading it and undoing it. */
+@Controller("entries/:entryId")
 @UseGuards(SessionGuard)
 export class EntriesController {
   constructor(
@@ -68,22 +44,11 @@ export class EntriesController {
     @Inject(JOB_QUEUE) private readonly boss: PgBoss,
   ) {}
 
-  /** The project to record into and the "O que foi" buttons. */
-  @Get("projects/current")
-  @Header("Cache-Control", "no-store")
-  async current(
-    @CurrentMember() member: SessionMember,
-  ): Promise<CurrentProject> {
-    const current = await currentProject(this.db, member.partnershipId);
-    if (current === null) throw new NotFoundException("no_project");
-    return current;
-  }
-
   /**
    * The "Lançamento" screen: one entry of the member's partnership, for
    * everyone, readers included (plan section 2).
    */
-  @Get("entries/:entryId")
+  @Get()
   @Header("Cache-Control", "no-store")
   async details(
     @CurrentMember() member: SessionMember,
@@ -144,167 +109,10 @@ export class EntriesController {
   }
 
   /**
-   * "Fiz um gasto": an expense paid from the signed-in member's own
-   * pocket. Who paid is the session, not a field of the body.
-   *
-   * With an Idempotency-Key, a save sent again returns the expense already
-   * recorded (same answer, nothing written twice); the same key with a
-   * different expense is 409.
-   */
-  @Post("entries/expenses")
-  async recordExpense(
-    @CurrentMember() member: SessionMember,
-    @Body(new ZodBody(newExpense)) body: NewExpense,
-    @Headers("idempotency-key") key: string | undefined,
-  ): Promise<RecordedExpense> {
-    // Plan section 2: a reader only follows.
-    if (member.role === "reader") throw new ForbiddenException();
-    if (key !== undefined && !idempotencyKey.safeParse(key).success) {
-      throw new BadRequestException("invalid_idempotency_key");
-    }
-    try {
-      const row = await recordExpense(
-        this.db,
-        this.boss,
-        { memberId: member.memberId, partnershipId: member.partnershipId },
-        {
-          projectId: body.projectId,
-          amount: BigInt(body.amountCents),
-          categoryId: body.categoryId,
-          occurredOn: body.occurredOn,
-          description: body.description,
-          idempotencyKey: key,
-        },
-      );
-      return {
-        id: row.id,
-        amountCents: row.amount.toString(),
-        occurredOn: row.occurredOn,
-      };
-    } catch (error) {
-      if (!(error instanceof ExpenseRefused)) throw error;
-      // A project or category of another partnership looks the same as
-      // one that doesn't exist: 422, the body points at nothing usable.
-      if (error.reason === "payer-without-weight") {
-        throw new ForbiddenException(error.reason);
-      }
-      if (
-        error.reason === "key-reused" ||
-        error.reason === "period-closed" ||
-        error.reason === "settlement-announced"
-      ) {
-        throw new ConflictException(error.reason);
-      }
-      throw new UnprocessableEntityException(error.reason);
-    }
-  }
-
-  /**
-   * "Aporte": a partner puts money into a partnership account. The author
-   * is the session; the partner is in the body and may be someone else.
-   */
-  @Post("entries/contributions")
-  contribute(
-    @CurrentMember() member: SessionMember,
-    @Body(new ZodBody(newAccountEntry)) body: NewAccountEntry,
-    @Headers("idempotency-key") key: string | undefined,
-  ): Promise<RecordedExpense> {
-    return this.recordMovement(member, { type: "contribution", ...body }, key);
-  }
-
-  /** "Retirada": a partner takes money out of an account, if it is covered. */
-  @Post("entries/withdrawals")
-  withdraw(
-    @CurrentMember() member: SessionMember,
-    @Body(new ZodBody(newAccountEntry)) body: NewAccountEntry,
-    @Headers("idempotency-key") key: string | undefined,
-  ): Promise<RecordedExpense> {
-    return this.recordMovement(member, { type: "withdrawal", ...body }, key);
-  }
-
-  @Post("entries/incomes")
-  income(
-    @CurrentMember() member: SessionMember,
-    @Body(new ZodBody(newIncome)) body: NewIncome,
-    @Headers("idempotency-key") key: string | undefined,
-  ): Promise<RecordedExpense> {
-    return this.recordMovement(member, { type: "income", ...body }, key);
-  }
-
-  @Post("entries/in-kind-contributions")
-  contributeInKind(
-    @CurrentMember() member: SessionMember,
-    @Body(new ZodBody(newInKindContribution)) body: NewInKindContribution,
-    @Headers("idempotency-key") key: string | undefined,
-  ): Promise<RecordedExpense> {
-    return this.recordMovement(member, { type: "in-kind", ...body }, key);
-  }
-
-  @Post("entries/transfers")
-  transfer(
-    @CurrentMember() member: SessionMember,
-    @Body(new ZodBody(newTransfer)) body: NewTransfer,
-    @Headers("idempotency-key") key: string | undefined,
-  ): Promise<RecordedExpense> {
-    return this.recordMovement(member, { type: "transfer", ...body }, key);
-  }
-
-  @Post("entries/reimbursements")
-  reimburse(
-    @CurrentMember() member: SessionMember,
-    @Body(new ZodBody(newReimbursement)) body: NewAccountEntry,
-    @Headers("idempotency-key") key: string | undefined,
-  ): Promise<RecordedExpense> {
-    return this.recordMovement(member, { type: "reimbursement", ...body }, key);
-  }
-
-  private async recordMovement(
-    member: SessionMember,
-    body: MovementBody,
-    key: string | undefined,
-  ): Promise<RecordedExpense> {
-    // Plan section 2: a reader only follows.
-    if (member.role === "reader") throw new ForbiddenException();
-    if (key !== undefined && !idempotencyKey.safeParse(key).success) {
-      throw new BadRequestException("invalid_idempotency_key");
-    }
-    try {
-      const { amountCents, ...movement } = body;
-      const row = await recordAccountEntry(
-        this.db,
-        this.boss,
-        { memberId: member.memberId, partnershipId: member.partnershipId },
-        {
-          ...movement,
-          amount: BigInt(amountCents),
-          idempotencyKey: key,
-        },
-      );
-      return {
-        id: row.id,
-        amountCents: row.amount.toString(),
-        occurredOn: row.occurredOn,
-      };
-    } catch (error) {
-      if (!(error instanceof AccountEntryRefused)) throw error;
-      if (
-        error.reason === "key-reused" ||
-        error.reason === "period-closed" ||
-        error.reason === "settlement-announced"
-      ) {
-        throw new ConflictException(error.reason);
-      }
-      // Another partnership's project, account or member looks the same as
-      // one that doesn't exist; so does a partner with no weight.
-      throw new UnprocessableEntityException(error.reason);
-    }
-  }
-
-  /**
    * "Desfazer" (ADR 0006): only the author undoes their own entry, with a
    * reason. The entry stays; a reversal with the sign inverted cancels it.
    */
-  @Post("entries/:entryId/reverse")
+  @Post("reverse")
   async reverse(
     @CurrentMember() member: SessionMember,
     @Param("entryId") entryId: string,
