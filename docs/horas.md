@@ -84,6 +84,9 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 13/12/2026 | 5 | 0,21 h* | Item 5 do bloco 5: comparação entre lançamento original e proposta antes do voto; correção de gasto do bolso preserva projeto e competência originais e identifica a categoria pelo ID. Testes automatizados e auditoria concluídos; teste no celular pendente (PR #191). Tempo estimado pelo log da sessão | Sim |
 | 13/12/2026 | 5 | 0,53 h* | Item 6 do bloco 5: correção dos seis tipos de lançamento, com revisão antes de abrir a votação, preservação do projeto e da competência e atualização de opções sem perder o rascunho. Testes automatizados e auditoria concluídos; teste no celular ainda não confirmado (PR #193). Tempo estimado pelo log da sessão, da implementação à abertura do PR | Sim |
 | 14/12/2026 | 5 | 0,67 h* | Fechamento do bloco: deploy rodado pelo autor e conferido de fora, teste em produção pelo autor (sem roteiro de fechamento registrado; o teste no ambiente local falhou porque a API não estava no ar), hotspots, quiz do bloco (3/5; errou que o servidor tira o projeto do próprio lançamento, sem `projectId` do app, e que omitir a competência na proposta assume a nova data), resumo de estudo depois do quiz e divisão do cliente da API do app web por assunto (PR #195). Tempo estimado pelo log da sessão, sem o teste no celular | Sim |
+| 14/12/2026 | 5B | 0,40 h* | Desenho do bloco: contas e categorias, relatórios e acerto no app, em `docs/bloco-5b.md`, com as lacunas apontadas por um agente à parte e a chave Pix fora do app (PR #197). Tempo estimado pelo log da sessão | Sim |
+| 29/12/2026 | 5B | 0,58 h* | Item 1 do bloco 5B: tela de contas e categorias, só para o administrador, com criar, renomear, arquivar e restaurar; testes antes do código e deploy rodado pelo autor e conferido de fora. Teste no celular pendente (PR #199). Tempo estimado pelo log da sessão | Sim |
+| 29/12/2026 | 5B | 0,63 h* | Item 2 do bloco 5B: rotas de gastos por categoria e de fluxo mensal, com a soma no domínio; a CI pegou a pasta nova ignorada pelo `.gitignore` e um caso sem teste na mutação. Deploy rodado pelo autor e conferido de fora (PR #200). Tempo estimado pelo log da sessão | Sim |
 
 ## Total por bloco
 
@@ -97,6 +100,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 3. Autenticação e auditoria | 22 h | 18,81 h |
 | 4. Lançamentos, votação e notificações | 40 h | 10,06 h |
 | 5. Registrar e corrigir lançamentos no app | — | 2,25 h |
+| 5B. Contas, relatórios e acerto no app | — | 1,61 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 9,86 h |
