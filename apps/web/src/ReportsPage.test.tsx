@@ -138,6 +138,7 @@ it("links to the reports from a reader's home", async () => {
     },
     "GET /api/activities/unread": { status: 200, body: { count: 0 } },
     "GET /api/projects/current/balances": { status: 404 },
+    "GET /api/projects/current": { status: 404 },
   });
   window.history.replaceState(null, "", "/");
   render(<App />);

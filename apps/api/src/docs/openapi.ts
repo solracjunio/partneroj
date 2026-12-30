@@ -142,7 +142,7 @@ export function openApiDocument(): OpenApiDocument {
           description: `The partnership's newest project and its category buttons (archived ones left out). ${noStore}`,
           tags: ["Entries"],
           responses: {
-            "200": { description: "`project` and `categories`." },
+            "200": { description: "`project` (with its `kind`) and `categories`." },
             ...unauthorized,
             "404": { description: "`no_project`." },
           },

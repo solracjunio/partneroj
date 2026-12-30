@@ -25,6 +25,8 @@ export function HomePage() {
   const [me, setMe] = useState<Result<Me> | null>(null);
   const [unread, setUnread] = useState(0);
   const [balances, setBalances] = useState<ProjectBalances | null>(null);
+  // Only a construction project has a settlement to link to.
+  const [hasSettlement, setHasSettlement] = useState(false);
   // Counts the loads: signing in with the passkey loads the screen again.
   const [loads, setLoads] = useState(0);
 
@@ -42,6 +44,11 @@ export function HomePage() {
     // screen has no summary, and the rest works.
     void api.balances().then((result) => {
       if (current && result.ok) setBalances(result.value);
+    });
+    void api.currentProject().then((result) => {
+      if (current && result.ok) {
+        setHasSettlement(result.value.project.kind === "construction");
+      }
     });
     return () => {
       current = false;
@@ -91,6 +98,13 @@ export function HomePage() {
             Relatórios ▸
           </a>
         </p>
+        {hasSettlement && (
+          <p>
+            <a className="entry-link" href="/acerto">
+              Acerto ▸
+            </a>
+          </p>
+        )}
         <p>
           <a className="entry-link" href="/votacoes">
             Votações ▸

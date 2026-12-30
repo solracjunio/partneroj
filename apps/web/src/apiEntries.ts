@@ -84,7 +84,7 @@ export const entriesApi = {
    * it already recorded instead of a second one.
    */
   recordExpense: (body: NewExpense, key: string) =>
-    call("/entries/expenses", entryRequest(body, key), json<RecordedExpense>),
+    request("/entries/expenses", entryRequest(body, key), readMovement),
 
   /** "Saldos": the current project's balances, for every member. */
   balances: () => call("/projects/current/balances", {}, json<ProjectBalances>),
@@ -95,14 +95,17 @@ export const entriesApi = {
 
   /** "Desfazer": only the author, with a reason (ADR 0006). */
   reverseEntry: (entryId: string, body: ReverseEntryBody) =>
-    call(
+    request<RecordedReversal>(
       `/entries/${encodeURIComponent(entryId)}/reverse`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       },
-      json<RecordedReversal>,
+      async (response) =>
+        response.ok
+          ? { ok: true, value: await json<RecordedReversal>(response) }
+          : readRefusal(response),
     ),
 
   /** The receipt of an entry: the body is the file itself. */
