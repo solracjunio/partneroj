@@ -91,6 +91,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 29/12/2026 | 5B | 0,37 h* | Item 4 do bloco 5B: tela do acerto, com confirmação antes de anunciar, tipo do projeto na API e o motivo da recusa nas telas de gasto e de desfazer; um teste pegou o botão preso em "Anunciando…"; deploy rodado pelo autor e conferido de fora (PR #203). Tempo estimado pelo log da sessão | Sim |
 | 29/12/2026 | Manutenção | 0,27 h* | Divisão dos dois maiores hotspots da API, o controller de lançamentos e o documento OpenAPI, sem mudar o comportamento; deploy rodado pelo autor e conferido de fora (PR #204). Tempo estimado pelo log da sessão | Sim |
 | 29/12/2026 | 5B | 0,25 h* | Fechamento do bloco: deploy conferido de fora, hotspots, resumo de estudo e quiz do bloco (3/5; errou que o fluxo mensal usa a competência, não a data do pagamento, e que o desfazer grava um estorno de valor invertido que se anula na soma). Teste das telas novas no celular pendente. Tempo estimado pelo log da sessão | Sim |
+| 30/12/2026 | Manutenção | 1,90 h* | Visual novo do app: prévia da tela inicial aprovada antes do código; cores claras e escuras, fonte Inter e cards translúcidos em todas as telas, com teste de contraste (PR #206); tela inicial com o saldo no topo e os links em grupos com ícones coloridos (PR #207); deploys rodados pelo autor e conferidos de fora. Inclui 1 h de busca de referências visuais, informada pelo desenvolvedor; o resto (0,90 h) estimado pelo log da sessão. Teste no celular pendente | Sim, menos na busca de referências |
 
 ## Total por bloco
 
@@ -107,4 +108,4 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 5B. Contas, relatórios e acerto no app | — | 2,51 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
-| Manutenção (fora do plano) | — | 10,13 h |
+| Manutenção (fora do plano) | — | 12,03 h |
