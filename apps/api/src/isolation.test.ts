@@ -887,6 +887,16 @@ const sessionOnly: Record<string, () => PromiseLike<request.Response>> = {
       .get("/projects/current/balances")
       .set("Cookie", b.cookie)
       .expect(200),
+  "GET /projects/current/reports/categories": () =>
+    http()
+      .get("/projects/current/reports/categories")
+      .set("Cookie", b.cookie)
+      .expect(200),
+  "GET /projects/current/reports/monthly": () =>
+    http()
+      .get("/projects/current/reports/monthly")
+      .set("Cookie", b.cookie)
+      .expect(200),
   "GET /activities/unread": () =>
     http().get("/activities/unread").set("Cookie", b.cookie).expect(200),
   "GET /notifications/vapid-key": () =>

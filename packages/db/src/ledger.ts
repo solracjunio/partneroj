@@ -59,6 +59,7 @@ function toLedgerEntry(row: Entry): LedgerEntry {
     ...toDomainEntry(row, `entry ${row.id}`),
     id: row.id,
     accrualOn: row.accrualOn,
+    ...(row.categoryId === null ? {} : { category: row.categoryId }),
     ...(row.reversalOf === null ? {} : { reversalOf: row.reversalOf }),
     ...(row.reversalReason === null ? {} : { reason: row.reversalReason }),
     ...(row.createdByBallotId === null

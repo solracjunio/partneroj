@@ -155,6 +155,13 @@ export {
 export { changeRole, type RoleChange } from "./member-roles.js";
 export * from "./schema.js";
 export {
+  categoryReport,
+  monthlyReport,
+  type CategoryReport,
+  type CategoryTotal,
+  type MonthlyReport,
+} from "./reports.js";
+export {
   type Device,
   findSession,
   SESSION_IDLE_DAYS,

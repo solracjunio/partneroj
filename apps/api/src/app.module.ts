@@ -14,6 +14,7 @@ import { JobsModule } from "./jobs/jobs.module.js";
 import { NotificationsModule } from "./notifications/notifications.module.js";
 import { PeriodsModule } from "./periods/periods.module.js";
 import { ReceiptsModule } from "./receipts/receipts.module.js";
+import { ReportsModule } from "./reports/reports.module.js";
 import { SettlementsModule } from "./settlements/settlements.module.js";
 
 @Module({
@@ -31,6 +32,7 @@ import { SettlementsModule } from "./settlements/settlements.module.js";
     NotificationsModule,
     PeriodsModule,
     ReceiptsModule,
+    ReportsModule,
     SettlementsModule,
   ],
   controllers: [HealthController],

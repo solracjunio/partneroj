@@ -40,6 +40,7 @@ import {
   unauthorized,
   withOperationIds,
 } from "./openapi-parts.js";
+import { reportRoutes } from "./openapi-reports.js";
 import { settlementRoutes } from "./openapi-settlements.js";
 
 export type { OpenApiDocument } from "./openapi-parts.js";
@@ -118,6 +119,7 @@ export function openApiDocument(): OpenApiDocument {
       ...accessRoutes(),
       ...ballotRoutes(),
       ...settlementRoutes(),
+      ...reportRoutes(),
       "/periods/{periodId}/close": {
         post: {
           summary: "Close an accrual period",
