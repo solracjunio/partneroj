@@ -55,7 +55,7 @@ Quem fechar um item marca a caixa e anota o número do PR aqui. Cada item com te
 - [x] **1. Contas e categorias.** Só web. Primeiro da fila porque é o único caminho para criar uma conta sem chamar a API à mão. PR #199.
 - [x] **2. Rotas dos relatórios.** `db`, `contracts` e `api`: por categoria (reaproveitando `totalsByCategory`) e fluxo mensal. Testar estorno, lançamento substituído por votação, aporte em bens e acesso de outra sociedade. PR #200.
 - [x] **3. Telas dos relatórios.** Só web, incluindo o projeto sem lançamentos. PR #202.
-- [ ] **4. Acerto.** Informar o tipo do projeto ao app. Na tela, anunciar com confirmação e mostrar os três estados. Os nomes dos sócios e das contas vêm da rota de saldos, porque a lista de membros é só do administrador.
+- [x] **4. Acerto.** Informar o tipo do projeto ao app. Na tela, anunciar com confirmação e mostrar os três estados. Os nomes dos sócios e das contas vêm da rota de saldos, porque a lista de membros é só do administrador. PR #203.
 
 ## Pronto quando
 
