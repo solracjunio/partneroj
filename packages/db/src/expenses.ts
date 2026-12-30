@@ -14,7 +14,7 @@ import { categories, entries, projects, weights } from "./schema.js";
 
 /** The project to record into, and the partnership's category buttons. */
 export interface ProjectForEntries {
-  project: { id: string; name: string };
+  project: { id: string; name: string; kind: "construction" | "ongoing" };
   categories: { id: string; name: string }[];
 }
 
@@ -30,10 +30,14 @@ export async function currentProject(
 ): Promise<ProjectForEntries | null> {
   const project = await newestProject(db, partnershipId);
   if (project === null) return null;
+  const [{ kind } = { kind: "construction" as const }] = await db
+    .select({ kind: projects.kind })
+    .from(projects)
+    .where(eq(projects.id, project.id));
   // The buttons: the archived categories are left out.
   const buttons = await listChoices(db, partnershipId, "category");
   return {
-    project,
+    project: { ...project, kind },
     categories: buttons.map(({ id, name }) => ({ id, name })),
   };
 }

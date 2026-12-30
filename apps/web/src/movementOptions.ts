@@ -6,7 +6,7 @@ import type { MovementKind } from "./routes";
 export type MovementOption = Pick<Choice, "id" | "name">;
 
 export type MovementOptions = {
-  project: CurrentProject["project"];
+  project: Pick<CurrentProject["project"], "id" | "name">;
   accounts: MovementOption[] | null;
   partners: MovementOption[] | null;
 };

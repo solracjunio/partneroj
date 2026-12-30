@@ -37,6 +37,9 @@ const sendProblemText: Record<Failure, string> = {
   error: "Algo deu errado e o gasto não foi salvo. Toque em Salvar de novo.",
 };
 
+const announcedText =
+  "O acerto do projeto foi anunciado. Não é mais possível registrar gastos.";
+
 function emptyDraft(occurredOn: string): ExpenseDraft {
   return { amount: "", categoryId: null, occurredOn, description: "" };
 }
@@ -70,7 +73,7 @@ function Form({ current }: { current: CurrentProject }) {
   const [draft, setDraft] = useState<ExpenseDraft>(() => emptyDraft(today));
   const [problems, setProblems] = useState<DraftProblem[]>([]);
   const [saving, setSaving] = useState(false);
-  const [sendProblem, setSendProblem] = useState<Failure | null>(null);
+  const [sendProblem, setSendProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState<RecordedExpense | null>(null);
   const photo = useReceiptChoice();
   const upload = useReceiptUpload();
@@ -101,7 +104,11 @@ function Form({ current }: { current: CurrentProject }) {
     if (!result.ok) {
       // 409: this key holds another expense, so it can't save this one.
       if (result.failure === "conflict") setSaveKey(crypto.randomUUID());
-      setSendProblem(result.failure);
+      setSendProblem(
+        result.reason === "settlement-announced"
+          ? announcedText
+          : sendProblemText[result.failure],
+      );
       return;
     }
     setSaved(result.value);
@@ -174,7 +181,7 @@ function Form({ current }: { current: CurrentProject }) {
           </button>
           {sendProblem !== null && (
             <p role="alert" className="problem">
-              {sendProblemText[sendProblem]}
+              {sendProblem}
             </p>
           )}
           <button

@@ -128,7 +128,11 @@ export const loadProblemText: Record<Failure, string> = {
 export function reverseProblemText(
   failure: Failure,
   subject: "gasto" | "lançamento",
+  reason?: string,
 ): string {
+  if (reason === "settlement-announced") {
+    return "O acerto do projeto foi anunciado. Não é mais possível desfazer.";
+  }
   const messages: Record<Failure, string> = {
     conflict: `Este ${subject} já tinha sido desfeito. Veja acima quem desfez.`,
     refused: `O Partneroj não deixou desfazer este ${subject}.`,

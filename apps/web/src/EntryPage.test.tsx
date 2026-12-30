@@ -305,6 +305,23 @@ describe("Desfazer", () => {
     ).toBeNull();
   });
 
+  it("says why when the settlement was announced", async () => {
+    const server = entryServer();
+    server.next(routes.entry, ok(confirmed()), ok(confirmed()));
+    server.next(routes.reverse, {
+      status: 409,
+      body: { message: "settlement-announced" },
+    });
+    const user = await open();
+    await undo(user);
+    await user.type(screen.getByLabelText("Por que desfazer?"), "errei");
+    await confirm(user);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "O acerto do projeto foi anunciado. Não é mais possível desfazer.",
+    );
+  });
+
   it("shows who undid it first when the server answers 409", async () => {
     const server = entryServer();
     server.next(routes.entry, ok(confirmed()), ok(reversed()));

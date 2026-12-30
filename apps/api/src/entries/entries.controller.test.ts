@@ -152,7 +152,7 @@ describe("GET /projects/current", () => {
       .set("Cookie", cookie)
       .expect(200);
     expect(response.body).toMatchObject({
-      project: { id: s.projectId, name: "Casa" },
+      project: { id: s.projectId, name: "Casa", kind: "construction" },
       categories: [{ name: "Material" }, { name: "Taxas" }],
     });
   });

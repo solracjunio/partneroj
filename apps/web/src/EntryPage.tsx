@@ -23,7 +23,7 @@ type Undo =
   | { step: "asking"; problem?: string }
   | { step: "sending" }
   | { step: "done" }
-  | { step: "failed"; failure: Failure };
+  | { step: "failed"; failure: Failure; reason?: string };
 
 /**
  * "Lançamento" (plan section 5): one entry with who paid, who recorded
@@ -201,7 +201,8 @@ function UndoEntry({
     if (result.ok) {
       setUndo({ step: "done" });
     } else {
-      setUndo({ step: "failed", failure: result.failure });
+      const { failure, reason } = result;
+      setUndo({ step: "failed", failure, reason });
     }
     // Undone now, or by someone else first (409): the screen shows the
     // server's state either way, never a guess of it.
@@ -219,7 +220,7 @@ function UndoEntry({
 
       {undo.step === "failed" && (
         <p role="alert" className="problem">
-          {reverseProblemText(undo.failure, subject)}
+          {reverseProblemText(undo.failure, subject, undo.reason)}
         </p>
       )}
 

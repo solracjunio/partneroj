@@ -43,11 +43,13 @@ function homeServer(
   unread: Answer = { status: 200, body: { count: 0 } },
   // No project yet, unless a test gives the balances.
   balances: Answer = { status: 404 },
+  project: Answer = { status: 404 },
 ) {
   return fakeServer({
     "GET /api/me": who,
     "GET /api/activities/unread": unread,
     "GET /api/projects/current/balances": balances,
+    "GET /api/projects/current": project,
   });
 }
 
@@ -185,6 +187,7 @@ it("lets a member back in with the passkey, then loads the screen again", async 
     "GET /api/me": { status: 200, body: me("partner") },
     "GET /api/activities/unread": { status: 200, body: { count: 1 } },
     "GET /api/projects/current/balances": { status: 404 },
+    "GET /api/projects/current": { status: 404 },
     "POST /api/auth/passkeys/login/options": {
       status: 200,
       body: { challenge: "YQ", rpId: "partneroj.test" },
@@ -337,4 +340,27 @@ describe("Você já colocou", () => {
     expect(screen.queryByText("Você já colocou")).toBeNull();
     expect(screen.queryByRole("link", { name: /Ver os saldos/ })).toBeNull();
   });
+});
+
+it.each([
+  ["construction", "/acerto"],
+  ["ongoing", undefined],
+])("links to the settlement of a %s project: %s", async (kind, href) => {
+  stubDisplayMode({ standalone: true });
+  fakeServer({
+    "GET /api/me": { status: 200, body: me("reader") },
+    "GET /api/activities/unread": { status: 200, body: { count: 0 } },
+    "GET /api/projects/current/balances": { status: 404 },
+    "GET /api/projects/current": {
+      status: 200,
+      body: { project: { id: "p1", name: "Casa", kind }, categories: [] },
+    },
+  });
+  window.history.replaceState(null, "", "/");
+  render(<App />);
+
+  await screen.findByRole("link", { name: "Relatórios ▸" });
+  await new Promise((done) => setTimeout(done, 20));
+  const link = screen.queryByRole("link", { name: "Acerto ▸" });
+  expect(link?.getAttribute("href")).toBe(href);
 });

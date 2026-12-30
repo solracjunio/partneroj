@@ -135,7 +135,7 @@ describe("currentProject", () => {
   it("returns the project and the category buttons by name", async () => {
     const s = await seed();
     expect(await currentProject(app.db, s.partnershipId)).toEqual({
-      project: { id: s.projectId, name: "Casa" },
+      project: { id: s.projectId, name: "Casa", kind: "construction" },
       categories: [
         { id: s.materialId, name: "Material" },
         { id: expect.any(String) as string, name: "Taxas" },

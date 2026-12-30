@@ -23,7 +23,7 @@ const ids = {
 };
 
 const current: CurrentProject = {
-  project: { id: ids.project, name: "Casa" },
+  project: { id: ids.project, name: "Casa", kind: "construction" },
   categories: [
     { id: ids.material, name: "Material" },
     { id: ids.taxas, name: "Taxas" },
@@ -176,6 +176,21 @@ describe("the save's key", () => {
     expect(
       server.bodies().map((b) => (b as { amountCents: string }).amountCents),
     ).toEqual(["1250", "1300"]);
+  });
+
+  it("says why when the settlement was announced", async () => {
+    const server = expenseServer();
+    server.nextSave({
+      status: 409,
+      body: { message: "settlement-announced" },
+    });
+    const user = await open();
+    await fill(user);
+    await save(user);
+
+    await screen.findByText(
+      "O acerto do projeto foi anunciado. Não é mais possível registrar gastos.",
+    );
   });
 
   it("changes after a 409, so tapping again can save", async () => {

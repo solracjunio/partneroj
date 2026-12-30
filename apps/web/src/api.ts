@@ -5,6 +5,7 @@ import { ballotsApi } from "./apiBallots";
 import { choicesApi } from "./apiChoices";
 import { entriesApi } from "./apiEntries";
 import { reportsApi } from "./apiReports";
+import { settlementApi } from "./apiSettlement";
 
 export type {
   InvitePreview,
@@ -24,4 +25,5 @@ export const api = {
   ...choicesApi,
   ...entriesApi,
   ...reportsApi,
+  ...settlementApi,
 };

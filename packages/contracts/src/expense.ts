@@ -92,7 +92,8 @@ export interface RecordedExpense {
 
 /** The project to record into and its category buttons. */
 export interface CurrentProject {
-  project: { id: string; name: string };
+  /** Only a construction project has a settlement. */
+  project: { id: string; name: string; kind: "construction" | "ongoing" };
   categories: { id: string; name: string }[];
 }
 
