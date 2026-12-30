@@ -53,7 +53,7 @@ Em todos os estados aparece o aviso: "Este acerto mostra quanto cada um contribu
 Quem fechar um item marca a caixa e anota o número do PR aqui. Cada item com tela tem um roteiro de teste manual.
 
 - [x] **1. Contas e categorias.** Só web. Primeiro da fila porque é o único caminho para criar uma conta sem chamar a API à mão. PR #199.
-- [ ] **2. Rotas dos relatórios.** `db`, `contracts` e `api`: por categoria (reaproveitando `totalsByCategory`) e fluxo mensal. Testar estorno, lançamento substituído por votação, aporte em bens e acesso de outra sociedade.
+- [x] **2. Rotas dos relatórios.** `db`, `contracts` e `api`: por categoria (reaproveitando `totalsByCategory`) e fluxo mensal. Testar estorno, lançamento substituído por votação, aporte em bens e acesso de outra sociedade. PR #200.
 - [ ] **3. Telas dos relatórios.** Só web, incluindo o projeto sem lançamentos.
 - [ ] **4. Acerto.** Informar o tipo do projeto ao app. Na tela, anunciar com confirmação e mostrar os três estados. Os nomes dos sócios e das contas vêm da rota de saldos, porque a lista de membros é só do administrador.
 

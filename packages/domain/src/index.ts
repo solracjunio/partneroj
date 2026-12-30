@@ -43,6 +43,7 @@ export {
   type ReversalRequest,
 } from "./reversal.js";
 export { totalsByCategory } from "./categories.js";
+export { monthlyFlow, type MonthFlow } from "./monthly-flow.js";
 export { fairShares, sameWeights } from "./contributions.js";
 export {
   EXACT_SEARCH_LIMIT,
