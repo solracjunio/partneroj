@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -118,7 +124,7 @@ it("gives a reader the feed but not 'Fiz um gasto'", async () => {
   expect(
     screen.queryByRole("button", { name: "Outros lançamentos" }),
   ).toBeNull();
-  expect(screen.getByRole("button", { name: "Atividades" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Atividades" })).toBeTruthy();
 });
 
 it.each<Me["role"]>(["admin", "partner", "reader"])(
@@ -131,7 +137,7 @@ it.each<Me["role"]>(["admin", "partner", "reader"])(
   },
 );
 
-it("counts the new activities on the feed's button, which opens it", async () => {
+it("counts the new activities on the feed's row, which opens it", async () => {
   homeServer(
     { status: 200, body: me("admin") },
     { status: 200, body: { count: 2 } },
@@ -139,7 +145,7 @@ it("counts the new activities on the feed's button, which opens it", async () =>
   const user = userEvent.setup();
   render(<HomePage />);
   await user.click(
-    await screen.findByRole("button", { name: "Atividades (2 novas)" }),
+    await screen.findByRole("link", { name: "Atividades (2 novas)" }),
   );
   expect(window.location.pathname).toBe("/atividades");
 });
@@ -148,7 +154,7 @@ it("gives an admin the way to the members", async () => {
   homeServer({ status: 200, body: me("admin") });
   render(<HomePage />);
   const link = await screen.findByRole("link", {
-    name: "Membros e convites ▸",
+    name: "Membros e convites",
   });
   expect(link.getAttribute("href")).toBe("/membros");
 });
@@ -160,16 +166,16 @@ it.each([{ role: "partner" as const }, { role: "reader" as const }])(
     render(<HomePage />);
     await screen.findByRole("heading", { name: "Olá, Ana." });
     expect(
-      screen.queryByRole("link", { name: "Membros e convites ▸" }),
+      screen.queryByRole("link", { name: "Membros e convites" }),
     ).toBeNull();
   },
 );
 
-it("keeps the plain button when the count fails", async () => {
+it("keeps the plain name when the count fails", async () => {
   homeServer({ status: 200, body: me("partner") }, "offline");
   render(<HomePage />);
   await screen.findByRole("heading", { name: "Olá, Ana." });
-  expect(screen.getByRole("button", { name: "Atividades" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Atividades" })).toBeTruthy();
 });
 
 it("explains how to get in when there is no session", async () => {
@@ -221,6 +227,52 @@ it("says there is no connection", async () => {
   expect(
     await screen.findByRole("heading", { name: "Sem conexão" }),
   ).toBeTruthy();
+});
+
+it("shows the project's name under the greeting", async () => {
+  homeServer({ status: 200, body: me("partner") }, undefined, undefined, {
+    status: 200,
+    body: {
+      project: { id: "p1", name: "Casa da praia", kind: "construction" },
+      categories: [],
+    },
+  });
+  render(<HomePage />);
+  expect(await screen.findByText("Casa da praia")).toBeTruthy();
+});
+
+it.each<[Me["role"], string[]]>([
+  ["admin", ["Membros e convites", "Contas e categorias", "Auditoria"]],
+  ["partner", ["Auditoria"]],
+])("groups the links of an %s", async (role, partnership) => {
+  homeServer({ status: 200, body: me(role) });
+  render(<HomePage />);
+  const names = async (group: string) =>
+    within(await screen.findByRole("region", { name: group }))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("aria-label"));
+  expect(await names("Acompanhar")).toEqual([
+    "Atividades",
+    "Votações",
+    "Relatórios",
+  ]);
+  expect(await names("Sociedade")).toEqual(partnership);
+});
+
+it("holds the balance's place while it loads, so the button doesn't jump", async () => {
+  const slow = later<{ status: number; body?: unknown }>();
+  const server = homeServer({ status: 200, body: me("partner") });
+  server.next("GET /api/projects/current/balances", slow.promise);
+  render(<HomePage />);
+  const waiting = await screen.findByText("Carregando o saldo…");
+  const record = screen.getByRole("button", { name: "Fiz um gasto" });
+  expect(
+    waiting.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  slow.settle({ status: 404 });
+  await waitFor(() =>
+    expect(screen.queryByText("Carregando o saldo…")).toBeNull(),
+  );
 });
 
 describe("Você já colocou", () => {
@@ -359,8 +411,8 @@ it.each([
   window.history.replaceState(null, "", "/");
   render(<App />);
 
-  await screen.findByRole("link", { name: "Relatórios ▸" });
+  await screen.findByRole("link", { name: "Relatórios" });
   await new Promise((done) => setTimeout(done, 20));
-  const link = screen.queryByRole("link", { name: "Acerto ▸" });
+  const link = screen.queryByRole("link", { name: "Acerto" });
   expect(link?.getAttribute("href")).toBe(href);
 });

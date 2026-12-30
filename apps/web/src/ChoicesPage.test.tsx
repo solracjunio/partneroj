@@ -233,7 +233,7 @@ it("links to the screen from an admin's home", async () => {
   render(<App />);
 
   const link = await screen.findByRole("link", {
-    name: "Contas e categorias ▸",
+    name: "Contas e categorias",
   });
   expect(link.getAttribute("href")).toBe("/contas-e-categorias");
 });

@@ -32,6 +32,7 @@
   --notice: #fff4cc;
   --notice-border: #8a6d00;
   --problem: #a40000;
+  --ok: #24543b;
   /* The soft blue and pink lights behind the page. */
   --glow-1: rgba(45, 110, 200, 0.12);
   --glow-2: rgba(232, 90, 150, 0.1);
@@ -63,6 +64,7 @@
     --notice: #3a3000;
     --notice-border: #e0c040;
     --problem: #ff8a8a;
+    --ok: #8fc7a6;
     --glow-1: rgba(45, 110, 200, 0.15);
     --glow-2: rgba(214, 70, 135, 0.11);
     --glow-3: rgba(60, 140, 220, 0.09);
@@ -449,14 +451,154 @@ a.entry-link,
 }
 
 .summary {
-  margin: 24px 0;
+  margin: 0 0 24px;
   padding: 20px 20px 8px;
 }
 
-.summary-amount {
-  font-size: 1.6rem;
+/* About the card's height, so "Fiz um gasto" stays put when it arrives. */
+.summary-loading {
+  box-sizing: border-box;
+  min-height: 17rem;
+  color: var(--muted);
+}
+
+.summary p {
+  margin: 0 0 8px;
+}
+
+.summary-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.summary .balance {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.summary .ahead {
+  color: var(--ok);
+}
+
+.summary .summary-amount {
+  font-size: 2rem;
+  line-height: 1.2;
   font-weight: 700;
   margin: 4px 0;
+}
+
+.project-name {
+  margin-top: -16px;
+}
+
+/* The home screen's groups of links: one card each, a row per screen. */
+.group h2 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.group {
+  margin: 0 0 20px;
+}
+
+.rows {
+  overflow: hidden;
+}
+
+.row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 10px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+/* Inside the card, which cuts off anything outside it. */
+.row:focus-visible {
+  outline-offset: -3px;
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.row-title {
+  font-weight: 600;
+}
+
+.row-description,
+.row .badge {
+  font-size: 0.9rem;
+}
+
+.row-description,
+.go {
+  color: var(--muted);
+}
+
+.tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+.tile svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Like the phone's settings icons; the name beside each says what it is,
+   so nobody depends on the colour. */
+.tile-feed {
+  background: linear-gradient(#ff6961, #e0291f);
+}
+
+.tile-ballot {
+  background: linear-gradient(#4cd964, #1f9e45);
+}
+
+.tile-report {
+  background: linear-gradient(#3d9bff, #0064d6);
+}
+
+.tile-settlement {
+  background: linear-gradient(#ffad33, #e07700);
+}
+
+.tile-members {
+  background: linear-gradient(#7d7aff, #4a47c9);
+}
+
+.tile-choices {
+  background: linear-gradient(#c77dff, #9134c4);
+}
+
+.tile-audit {
+  background: linear-gradient(#a1a1a8, #6c6c72);
 }
 
 /* "Membros": the invite link is one long word; it breaks anywhere. */
@@ -468,6 +610,7 @@ a.entry-link,
 /* Translucent cards. .feed li.unread is more specific, so its left mark
    stays over this border. */
 .summary,
+.rows,
 .feed li,
 .balances li {
   border: 1px solid var(--edge);
@@ -483,15 +626,20 @@ a.entry-link,
 button,
 label.choice,
 .summary,
+.rows,
+.row,
+.go,
 .feed li,
 .balances li {
   transition:
     transform 0.2s,
-    box-shadow 0.2s;
+    box-shadow 0.2s,
+    background-color 0.15s;
 }
 
 @media (hover: hover) {
   .summary:hover,
+  .rows:hover,
   .feed li:hover,
   .balances li:hover,
   button:not(:disabled):hover,
@@ -500,9 +648,21 @@ label.choice,
     box-shadow: 0 10px 28px var(--shadow);
   }
 
+  .row:hover {
+    background-color: var(--hover);
+  }
+
+  .row:hover .go {
+    transform: translateX(4px);
+  }
+
   a:hover {
     text-decoration-thickness: 3px;
   }
+}
+
+.row:active {
+  background-color: var(--hover);
 }
 
 button:not(:disabled):active,
@@ -514,6 +674,9 @@ label.choice:active {
   button,
   label.choice,
   .summary,
+  .rows,
+  .row,
+  .go,
   .feed li,
   .balances li {
     transition: none;
