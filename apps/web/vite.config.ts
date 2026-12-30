@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { defineConfig } from "vitest/config";
 
 // Same shape as production, where Caddy serves the page and /api on one
 // origin: the SameSite=Strict session cookie then works here too, with no
@@ -33,8 +33,8 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#a33d00",
+        background_color: "#f8f8f8",
+        theme_color: "#f8f8f8",
         icons: [
           { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
           { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
@@ -50,7 +50,7 @@ export default defineConfig({
       // each one twice in the precache.
       includeManifestIcons: false,
       injectManifest: {
-        globPatterns: ["**/*.{js,css,html,svg,png}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
       },
     }),
   ],
@@ -58,4 +58,6 @@ export default defineConfig({
   // service worker) both proxy /api.
   server: { proxy: apiProxy },
   preview: { proxy: apiProxy },
+  // Vitest empties CSS by default; theme.test.ts reads the real colours.
+  test: { css: { include: /styles\.css/ } },
 });
