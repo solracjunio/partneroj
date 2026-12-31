@@ -35,6 +35,11 @@ export {
   type InvitePreview,
 } from "./invites.js";
 export {
+  seedDemoPartnership,
+  type DemoSeed,
+  type DemoSeedOptions,
+} from "./demo-seed.js";
+export {
   currentProject,
   ExpenseRefused,
   recordExpense,
