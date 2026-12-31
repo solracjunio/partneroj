@@ -26,6 +26,7 @@ import {
 
 import { CurrentMember, SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../database/database.module.js";
+import { NotInDemoGuard } from "../demo/not-in-demo.guard.js";
 import { isUuid } from "../validation/uuid.js";
 import { normalizeReceipt, ReceiptRejected } from "./normalize.js";
 import { mayAddReceipt } from "./rules.js";
@@ -66,6 +67,7 @@ export class ReceiptsController {
    * (receipts/rules.ts). The body is the file itself.
    */
   @Post("entries/:entryId/receipts")
+  @UseGuards(NotInDemoGuard)
   async upload(
     @CurrentMember() member: SessionMember,
     @Param("entryId") entryId: string,

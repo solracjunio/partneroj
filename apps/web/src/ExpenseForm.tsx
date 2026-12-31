@@ -126,6 +126,7 @@ function Form({ current }: { current: CurrentProject }) {
           current.categories.find((c) => c.id === draft.categoryId)?.name
         }
         upload={upload.upload}
+        receiptsOff={current.receiptsOff}
         preparing={photo.preparing}
         receiptProblem={photo.problem}
         onRetry={
@@ -167,9 +168,11 @@ function Form({ current }: { current: CurrentProject }) {
           onChange={change}
         />
 
-        <ReceiptField
-          choice={{ ...photo, onChoose: (event) => void photo.choose(event) }}
-        />
+        {!current.receiptsOff && (
+          <ReceiptField
+            choice={{ ...photo, onChoose: (event) => void photo.choose(event) }}
+          />
+        )}
 
         <div className="actions">
           <button

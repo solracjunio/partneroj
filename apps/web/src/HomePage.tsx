@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { api, type Me, type Result } from "./api";
 import { BalanceSummary } from "./BalanceSummary";
+import { DemoLogin } from "./DemoLogin";
 import { HomeLinks } from "./HomeLinks";
 import { InstallCard } from "./InstallCard";
 import { NotificationsCard } from "./NotificationsCard";
@@ -20,13 +21,21 @@ export function HomePage() {
   // Undefined while loading; null when there is nothing to show.
   const [balances, setBalances] = useState<ProjectBalances | null>();
   const [project, setProject] = useState<CurrentProject["project"]>();
+  // Asked only without a session; null until the answer.
+  const [demo, setDemo] = useState<boolean | null>(null);
   // Counts the loads: signing in with the passkey loads the screen again.
   const [loads, setLoads] = useState(0);
 
   useEffect(() => {
     let current = true;
     void api.me().then((result) => {
-      if (current) setMe(result);
+      if (!current) return;
+      setMe(result);
+      if (!result.ok && result.failure === "signed-out") {
+        void api.demo().then((answer) => {
+          if (current) setDemo(answer.ok);
+        });
+      }
     });
     // Only a hint on the row: without it, the row just says
     // "Atividades".
@@ -55,7 +64,7 @@ export function HomePage() {
       <section>
         <h1>Olá, {me.value.name}.</h1>
         {project && <p className="muted project-name">{project.name}</p>}
-        <PasskeyCard hasPasskey={me.value.hasPasskey} />
+        {!me.value.demo && <PasskeyCard hasPasskey={me.value.hasPasskey} />}
         {balances === undefined && me.value.role !== "reader" && (
           <div className="summary summary-loading">Carregando o saldo…</div>
         )}
@@ -90,22 +99,34 @@ export function HomePage() {
           // Only a construction project has a settlement to link to.
           hasSettlement={project?.kind === "construction"}
         />
-        <InstallCard />
-        <NotificationsCard />
+        {!me.value.demo && (
+          <>
+            <InstallCard />
+            <NotificationsCard />
+          </>
+        )}
       </section>
     );
   }
 
   if (me.failure === "signed-out") {
+    const signedIn = () => {
+      setMe(null);
+      setLoads((n) => n + 1);
+    };
+    if (demo === null) return <p className="muted">Carregando…</p>;
+    if (demo) {
+      return (
+        <section>
+          <h1>Partneroj</h1>
+          <DemoLogin onSignedIn={signedIn} />
+        </section>
+      );
+    }
     return (
       <section>
         <h1>Partneroj</h1>
-        <PasskeyLogin
-          onSignedIn={() => {
-            setMe(null);
-            setLoads((n) => n + 1);
-          }}
-        />
+        <PasskeyLogin onSignedIn={signedIn} />
         <p>Para entrar, peça um convite a um administrador.</p>
         <p className="muted">
           Se você já entrou antes, abra o Partneroj pelo mesmo navegador daquela

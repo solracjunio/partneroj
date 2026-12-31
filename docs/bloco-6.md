@@ -31,7 +31,7 @@ O visitante é sócio, não administrador. Ele lança, contesta, vota e vê sald
 ## Regras para a implementação
 
 - **A demo nunca toca a produção.** Banco, volume de arquivos, segredos e rede são próprios. A API da demo não alcança o Postgres da produção.
-- **A rota de visitante só existe na demo.** Ela só é registrada quando a API sobe em modo demo. Um teste confere que, sem a variável, a rota responde 404. A API se recusa a subir em modo demo se o `PUBLIC_URL` for o da produção.
+- **A rota de visitante só existe na demo.** Ela só é registrada quando a API sobe em modo demo. Um teste confere que, sem a variável, a rota responde 404. A API só sobe em modo demo se o `PUBLIC_URL` for `demo.…` ou `localhost` ([ADR 0010](adr/0010-login-de-visitante-na-demo.md)).
 - **Um só código.** O web pergunta à API se está na demo e só então mostra o botão. Não há build separado.
 - **Desligado na demo:** envio de arquivos (a API recusa), push (sem chaves VAPID e sem worker), registro de passkey e convites. Os cartões dessas funções não aparecem.
 - **Sem worker.** A votação vencida já é encerrada na leitura.
@@ -56,7 +56,7 @@ Os números só entram no README quando houver uso real. A obra começa em janei
 Quem fechar um item marca a caixa e anota o número do PR aqui. Cada item com tela tem um roteiro de teste manual.
 
 - [x] **1. Semente da Obra Exemplo.** Só `db`, com os arquivos fictícios. Testar que os saldos fecham e que a votação fica esperando o voto do visitante.
-- [ ] **2. Modo demo.** `api` e `web`: rota de visitante, botão, funções desligadas e ADR sobre o login sem passkey.
+- [x] **2. Modo demo.** `api` e `web`: rota de visitante, botão, funções desligadas e ADR sobre o login sem passkey. [Roteiro](teste-manual-bloco-6-item-2.md).
 - [ ] **3. Infraestrutura da demo.** Compose, Caddy, deploy, reset diário, alerta no Uptime Kuma e `docs/operacao.md`.
 - [ ] **4. Relatório de uso.** `db`, `contracts`, `api` e uma seção na tela de relatórios. Testar o acesso de outra sociedade e de quem não é administrador.
 - [ ] **5. Testes E2E.** Playwright no CI, com a API em modo demo: entrar, lançar um gasto e votar. Conferir cedo se o cookie `__Host-` funciona em `http://localhost`.

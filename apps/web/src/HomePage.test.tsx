@@ -53,6 +53,8 @@ function homeServer(
 ) {
   return fakeServer({
     "GET /api/me": who,
+    // Outside the demo the route doesn't exist.
+    "GET /api/demo": { status: 404 },
     "GET /api/activities/unread": unread,
     "GET /api/projects/current/balances": balances,
     "GET /api/projects/current": project,
@@ -191,6 +193,7 @@ it("lets a member back in with the passkey, then loads the screen again", async 
   const api = fakeServer({
     // After signing in, the API knows this phone again.
     "GET /api/me": { status: 200, body: me("partner") },
+    "GET /api/demo": { status: 404 },
     "GET /api/activities/unread": { status: 200, body: { count: 1 } },
     "GET /api/projects/current/balances": { status: 404 },
     "GET /api/projects/current": { status: 404 },

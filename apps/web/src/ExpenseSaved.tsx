@@ -23,6 +23,7 @@ export function SavedScreen({
   saved,
   category,
   upload,
+  receiptsOff,
   preparing,
   receiptProblem,
   onRetry,
@@ -32,6 +33,8 @@ export function SavedScreen({
   saved: RecordedExpense;
   category: string | undefined;
   upload: Upload;
+  /** The server takes no file (the demo): none is asked for. */
+  receiptsOff: boolean | undefined;
   preparing: boolean;
   receiptProblem: ReceiptProblem | null;
   /** Sends the photo again; undefined when there is none to send. */
@@ -49,7 +52,7 @@ export function SavedScreen({
       </p>
       <UploadStatus upload={upload} onRetry={onRetry} />
       {/* No photo yet, or one the server refused: another can still go. */}
-      {(upload === "none" || upload === "unsupported") && (
+      {!receiptsOff && (upload === "none" || upload === "unsupported") && (
         <fieldset className="field">
           <legend>
             {upload === "none"

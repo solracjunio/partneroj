@@ -30,6 +30,7 @@ import {
 
 import { CurrentMember, SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../database/database.module.js";
+import { isDemo } from "../demo/demo-config.js";
 import { JOB_QUEUE } from "../jobs/jobs.module.js";
 import { mayAddReceipt } from "../receipts/rules.js";
 import { isUuid } from "../validation/uuid.js";
@@ -100,7 +101,9 @@ export class EntriesController {
             },
       reversalOf: row.reversalOf,
       canReverse: row.canReverse,
-      canAddReceipt: mayAddReceipt(member, { authorId: row.author.id }),
+      canAddReceipt:
+        !isDemo(process.env) &&
+        mayAddReceipt(member, { authorId: row.author.id }),
       canContest: row.canContest,
       contestParticipants: row.contestParticipants,
       ballotRule: row.ballotRule,

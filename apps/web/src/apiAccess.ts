@@ -19,6 +19,8 @@ export interface Me {
   role: "admin" | "partner" | "reader";
   /** Whether the member has a passkey: without one, the card asks. */
   hasPasskey: boolean;
+  /** Only in the demo: passkey, install and notices are not offered. */
+  demo?: true;
 }
 
 /** A member on the admin's "Membros" screen (GET /members). */
@@ -63,6 +65,15 @@ export const accessApi = {
     ),
 
   me: () => call("/me", {}, json<Me>),
+
+  /** Answers only in the demo; anywhere else it is a 404. */
+  demo: () => call("/demo", {}, json<{ demo: true }>),
+
+  /** "Entrar como visitante": the API sets the session cookie. */
+  enterDemo: () =>
+    call("/auth/demo/enter", { method: "POST" }, () =>
+      Promise.resolve(undefined),
+    ),
 
   /**
    * "Revogar acesso": the member's phones, passkeys and pending invite

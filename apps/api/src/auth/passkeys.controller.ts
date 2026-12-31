@@ -28,6 +28,7 @@ import {
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 
 import { DATABASE } from "../database/database.module.js";
+import { NotInDemoGuard } from "../demo/not-in-demo.guard.js";
 import { ZodBody } from "../validation/zod-body.pipe.js";
 import { CurrentMember, SessionGuard } from "./session.guard.js";
 import { uuidBytes, WEBAUTHN, type WebAuthnConfig } from "./webauthn.js";
@@ -43,7 +44,7 @@ type RegistrationOptions = Awaited<
  * by this session (registerPasskey).
  */
 @Controller("auth/passkeys")
-@UseGuards(SessionGuard)
+@UseGuards(SessionGuard, NotInDemoGuard)
 export class PasskeysController {
   constructor(
     @Inject(DATABASE) private readonly db: Database,

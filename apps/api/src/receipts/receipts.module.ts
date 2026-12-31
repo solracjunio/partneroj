@@ -19,5 +19,7 @@ import { DiskStorage, RECEIPT_STORAGE } from "./storage.js";
       },
     },
   ],
+  // The demo's seed writes its receipts to the same place.
+  exports: [RECEIPT_STORAGE],
 })
 export class ReceiptsModule {}
