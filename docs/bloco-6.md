@@ -48,7 +48,7 @@ Antes de subir, conferir a memória livre da VPS. O registro DNS é criado pelo 
 
 ## Relatório de uso
 
-Só para o administrador, por sociedade: número de lançamentos, valor registrado (soma dos gastos, com os estornos abatidos, em centavos como texto) e meses com lançamento. A disponibilidade vem do Uptime Kuma, anotada à mão.
+Só para o administrador, por sociedade, somando todos os projetos: número de lançamentos (o estornado e o estorno não contam), valor registrado (soma dos gastos, com os estornos abatidos, em centavos como texto) e meses de competência com lançamento. A disponibilidade vem do Uptime Kuma, anotada à mão.
 
 Os números só entram no README quando houver uso real. A obra começa em janeiro de 2027.
 
@@ -59,7 +59,7 @@ Quem fechar um item marca a caixa e anota o número do PR aqui. Cada item com te
 - [x] **1. Semente da Obra Exemplo.** Só `db`, com os arquivos fictícios. Testar que os saldos fecham e que a votação fica esperando o voto do visitante.
 - [x] **2. Modo demo.** `api` e `web`: rota de visitante, botão, funções desligadas e ADR sobre o login sem passkey. [Roteiro](teste-manual-bloco-6-item-2.md).
 - [x] **3. Infraestrutura da demo.** Compose, Caddy, deploy, reset diário, alertas no Uptime Kuma e [`docs/operacao.md`](operacao.md#demo).
-- [ ] **4. Relatório de uso.** `db`, `contracts`, `api` e uma seção na tela de relatórios. Testar o acesso de outra sociedade e de quem não é administrador.
+- [x] **4. Relatório de uso.** `db`, `contracts`, `api` e uma seção na tela de relatórios. Testar o acesso de outra sociedade e de quem não é administrador. [Roteiro](teste-manual-bloco-6-item-4.md).
 - [ ] **5. Testes E2E.** Playwright no CI, com a API em modo demo: entrar, lançar um gasto e votar. Conferir cedo se o cookie `__Host-` funciona em `http://localhost`.
 - [ ] **6. README e vídeo.** Link da demo no topo, GIF e 3 bullets; stack atual no lugar da planejada. O vídeo de 60 a 90 s é gravado pelo autor.
 

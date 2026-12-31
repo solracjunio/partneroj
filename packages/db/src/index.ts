@@ -163,6 +163,7 @@ export * from "./schema.js";
 export {
   categoryReport,
   monthlyReport,
+  usageReport,
   type CategoryReport,
   type CategoryTotal,
   type MonthlyReport,

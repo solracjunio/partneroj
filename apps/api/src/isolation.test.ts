@@ -897,6 +897,23 @@ const sessionOnly: Record<string, () => PromiseLike<request.Response>> = {
       .get("/projects/current/reports/monthly")
       .set("Cookie", b.cookie)
       .expect(200),
+  "GET /reports/usage": async () => {
+    const response = await http()
+      .get("/reports/usage")
+      .set("Cookie", b.cookie)
+      .expect(200);
+    // B's numbers are those of B alone: with A's rows they would double.
+    const [own] = await rows(sql`
+      select count(*)::text as value from entries e
+      join projects p on p.id = e.project_id
+      where p.partnership_id = ${b.partnershipId}
+        and e.reversal_of is null
+        and not exists (select 1 from entries r where r.reversal_of = e.id)
+    `);
+    const body = response.body as { entryCount: number };
+    expect(body.entryCount).toBe(Number(own));
+    return response;
+  },
   "GET /activities/unread": () =>
     http().get("/activities/unread").set("Cookie", b.cookie).expect(200),
   "GET /notifications/vapid-key": () =>

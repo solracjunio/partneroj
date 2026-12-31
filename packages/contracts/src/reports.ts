@@ -32,3 +32,16 @@ export interface MonthlyFlowReport {
   /** Newest first; a month with nothing is left out. */
   months: MonthlyFlow[];
 }
+
+/**
+ * How much the partnership used the app, over every project (block 6).
+ * For admins only.
+ */
+export interface UsageReport {
+  /** Entries that stand: neither a reversal nor a reversed one. */
+  entryCount: number;
+  /** The expenses among them; in-kind contributions are not in it. */
+  expenseCents: string;
+  /** Distinct accrual months with one of them. */
+  monthCount: number;
+}

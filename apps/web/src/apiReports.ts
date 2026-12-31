@@ -1,10 +1,14 @@
 import type {
   CategoryExpensesReport,
   MonthlyFlowReport,
+  UsageReport,
 } from "@partneroj/contracts";
 import { call, json } from "./apiClient";
 
-/** "Relatórios": the current project's, for every member. */
+/**
+ * "Relatórios": the current project's, for every member, and the
+ * partnership's usage, for admins.
+ */
 export const reportsApi = {
   categoryExpenses: () =>
     call(
@@ -15,4 +19,6 @@ export const reportsApi = {
 
   monthlyFlow: () =>
     call("/projects/current/reports/monthly", {}, json<MonthlyFlowReport>),
+
+  usage: () => call("/reports/usage", {}, json<UsageReport>),
 };

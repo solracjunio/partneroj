@@ -7,7 +7,7 @@ import { recordExpense } from "./expenses.js";
 import { installJobQueue, startJobQueue } from "./jobs.js";
 import { createPartnership } from "./partnerships.js";
 import { addCategories, createProject } from "./projects.js";
-import { categoryReport, monthlyReport } from "./reports.js";
+import { categoryReport, monthlyReport, usageReport } from "./reports.js";
 import { reverseEntry } from "./reversals.js";
 import { categories, entries } from "./schema.js";
 import {
@@ -202,5 +202,51 @@ describe("the reports of the current project", () => {
     });
     expect(await categoryReport(app.db, p.id)).toBeNull();
     expect(await monthlyReport(app.db, p.id)).toBeNull();
+  });
+});
+
+describe("the usage report", () => {
+  it("covers every project of the partnership, without what was reversed", async () => {
+    const s = await seed("Obra Uso");
+    const second = await createProject(app.db, {
+      partnershipId: s.partnershipId,
+      name: "Sítio",
+      kind: "ongoing",
+      startsOn: "2027-01-11",
+      weights: [{ memberId: s.joao, weight: 1 }],
+      actorId: null,
+    });
+    await spend(s, 100n, s.material);
+    await spend({ ...s, projectId: second.id }, 20n, s.sand, "2027-02-03");
+    await insert(s, "in-kind", 900n);
+    const wrong = await spend(s, 50n, s.sand, "2027-03-03");
+    await reverseEntry(app.db, boss, s.as(s.joao), {
+      entryId: wrong.id,
+      reason: "duplicado",
+    });
+    const other = await seed("Obra Alheia");
+    await spend(other, 500n, other.material);
+
+    expect(await usageReport(app.db, s.partnershipId)).toEqual({
+      entryCount: 3,
+      expenseTotal: 120n,
+      monthCount: 2,
+    });
+  });
+
+  it("is all zeros without a project", async () => {
+    const p = await createPartnership(app.db, {
+      name: "Uso Sem Projeto",
+      members: [
+        { name: "João", role: "admin" },
+        { name: "Maria", role: "admin" },
+      ],
+      actorId: null,
+    });
+    expect(await usageReport(app.db, p.id)).toEqual({
+      entryCount: 0,
+      expenseTotal: 0n,
+      monthCount: 0,
+    });
   });
 });

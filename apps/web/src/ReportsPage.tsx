@@ -1,6 +1,7 @@
 import type {
   CategoryExpensesReport,
   MonthlyFlowReport,
+  UsageReport,
 } from "@partneroj/contracts";
 import { useEffect, useState } from "react";
 
@@ -22,11 +23,14 @@ const loadProblemText: Record<Failure, string> = {
 interface Reports {
   expenses: CategoryExpensesReport;
   flow: MonthlyFlowReport;
+  /** Null to who is not an admin. */
+  usage: UsageReport | null;
 }
 
 /**
  * "Relatórios" (block 5B): where the money went, by category and by
- * month, for every member. Lists with text and value, no charts.
+ * month, for every member, and how much the app was used (block 6), for
+ * admins. Lists with text and value, no charts.
  */
 export function ReportsPage() {
   const [reports, setReports] = useState<Reports | null>(null);
@@ -34,13 +38,22 @@ export function ReportsPage() {
 
   async function load() {
     setProblem(null);
-    const [expenses, flow] = await Promise.all([
+    const [me, expenses, flow] = await Promise.all([
+      api.me(),
       api.categoryExpenses(),
       api.monthlyFlow(),
     ]);
+    if (!me.ok) return setProblem(me.failure);
     if (!expenses.ok) return setProblem(expenses.failure);
     if (!flow.ok) return setProblem(flow.failure);
-    setReports({ expenses: expenses.value, flow: flow.value });
+    let usage: UsageReport | null = null;
+    // The API refuses the others: they don't ask.
+    if (me.value.role === "admin") {
+      const found = await api.usage();
+      if (!found.ok) return setProblem(found.failure);
+      usage = found.value;
+    }
+    setReports({ expenses: expenses.value, flow: flow.value, usage });
   }
 
   useEffect(() => {
@@ -73,6 +86,7 @@ export function ReportsPage() {
       <>
         <CategoryExpenses report={reports.expenses} />
         <MonthlyFlowList report={reports.flow} />
+        {reports.usage && <Usage report={reports.usage} />}
       </>
     );
   }
@@ -146,6 +160,27 @@ function MonthlyFlowList({ report }: { report: MonthlyFlowReport }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function Usage({ report }: { report: UsageReport }) {
+  const numbers = [
+    ["Lançamentos", report.entryCount],
+    ["Valor registrado em gastos", `R$ ${formatCents(report.expenseCents)}`],
+    ["Meses com lançamento", report.monthCount],
+  ] as const;
+  return (
+    <section aria-labelledby="usage">
+      <h2 id="usage">Uso · toda a sociedade</h2>
+      <ul className="balances">
+        {numbers.map(([label, value]) => (
+          <li key={label}>
+            <p className="balances-name">{label}</p>
+            <p>{value}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
