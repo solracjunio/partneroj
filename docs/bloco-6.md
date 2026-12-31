@@ -19,10 +19,12 @@ Em `demo.partneroj.com.br`, a primeira tela tem o botão **Entrar como visitante
 
 A sociedade nasce com:
 
-- três pessoas: o visitante (sócio), um administrador e outro sócio, fictícios;
-- um projeto de obra com contas, categorias e lançamentos de alguns meses, com datas relativas ao dia da entrada;
+- três pessoas: o visitante (sócio) e dois administradores fictícios, porque toda sociedade exige dois;
+- um projeto de obra com contas, categorias e lançamentos de quatro meses, com datas relativas ao dia da entrada;
 - comprovantes fictícios já anexados a alguns gastos;
-- uma votação aberta em que os outros dois já votaram, faltando o visitante.
+- uma votação aberta em que os outros dois já votaram, faltando o visitante. A sociedade decide por unanimidade: com maioria, os dois votos já a encerrariam.
+
+O app não registra gasto pago por uma conta, então os gastos saem do bolso, e as contas mostram aportes, transferência e reembolso.
 
 O visitante é sócio, não administrador. Ele lança, contesta, vota e vê saldos, relatórios e acerto. Não vê **Membros** nem **Contas e categorias** e não anuncia o acerto.
 
@@ -53,7 +55,7 @@ Os números só entram no README quando houver uso real. A obra começa em janei
 
 Quem fechar um item marca a caixa e anota o número do PR aqui. Cada item com tela tem um roteiro de teste manual.
 
-- [ ] **1. Semente da Obra Exemplo.** Só `db`, com os arquivos fictícios. Testar que os saldos fecham e que a votação fica esperando o voto do visitante.
+- [x] **1. Semente da Obra Exemplo.** Só `db`, com os arquivos fictícios. Testar que os saldos fecham e que a votação fica esperando o voto do visitante.
 - [ ] **2. Modo demo.** `api` e `web`: rota de visitante, botão, funções desligadas e ADR sobre o login sem passkey.
 - [ ] **3. Infraestrutura da demo.** Compose, Caddy, deploy, reset diário, alerta no Uptime Kuma e `docs/operacao.md`.
 - [ ] **4. Relatório de uso.** `db`, `contracts`, `api` e uma seção na tela de relatórios. Testar o acesso de outra sociedade e de quem não é administrador.
