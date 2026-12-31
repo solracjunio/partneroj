@@ -6,7 +6,7 @@ Visão geral do projeto no [`README.md`](README.md); decisões em [`docs/adr/`](
 
 ## Bloco em andamento
 
-[Bloco 5B](docs/bloco-5b.md): contas e categorias, relatórios e acerto no app. Leia o desenho antes de começar e marque a caixa no PR que fechar um item.
+[Bloco 6](docs/bloco-6.md): marco de portfólio (demo, relatório de uso, testes E2E e README). Leia o desenho antes de começar e marque a caixa no PR que fechar um item.
 
 ## Fechamento de bloco
 
