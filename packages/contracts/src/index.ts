@@ -103,4 +103,5 @@ export type {
   CategoryExpensesReport,
   MonthlyFlow,
   MonthlyFlowReport,
+  UsageReport,
 } from "./reports.js";

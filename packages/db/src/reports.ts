@@ -5,12 +5,14 @@ import {
   type MonthFlow,
   monthlyFlow,
   totalsByCategory,
+  type Usage,
+  usageOf,
 } from "@partneroj/domain";
 import { eq } from "drizzle-orm";
 import type { Database } from "./client.js";
 import { newestProject } from "./expenses.js";
 import { loadLedger } from "./ledger.js";
-import { categories } from "./schema.js";
+import { categories, projects } from "./schema.js";
 
 export interface CategoryTotal {
   /** Null on the line of the expenses without a category. */
@@ -87,4 +89,17 @@ export async function monthlyReport(
   if (project === null) return null;
   const ledger = await loadLedger(db, project.id);
   return { project, months: monthlyFlow(ledger.entries) };
+}
+
+/** All zeros when the partnership has no project. */
+export async function usageReport(
+  db: Database,
+  partnershipId: string,
+): Promise<Usage> {
+  const owned = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(eq(projects.partnershipId, partnershipId));
+  const ledgers = await Promise.all(owned.map(({ id }) => loadLedger(db, id)));
+  return usageOf(ledgers.flatMap((ledger) => ledger.entries));
 }

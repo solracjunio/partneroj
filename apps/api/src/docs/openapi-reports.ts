@@ -29,5 +29,20 @@ export function reportRoutes(): OpenApiDocument["paths"] {
       "The current project's expenses, income and in-kind contributions by accrual month.",
       "`months`, newest first, each with `month` (YYYY-MM), `expenseCents`, `incomeCents` and `inKindCents`.",
     ),
+    "/reports/usage": {
+      get: {
+        summary: "Usage of the app",
+        description: `The whole partnership, over every project: what was reversed, and its reversal, are left out. Admins only. ${noStore}`,
+        tags: ["Reports"],
+        responses: {
+          "200": {
+            description:
+              "`entryCount`, `expenseCents` (expenses only, without in-kind contributions) and `monthCount` (distinct accrual months).",
+          },
+          ...unauthorized,
+          "403": { description: "Not an admin." },
+        },
+      },
+    },
   };
 }
