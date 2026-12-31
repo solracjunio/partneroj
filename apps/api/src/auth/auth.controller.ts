@@ -31,6 +31,7 @@ import {
 } from "@partneroj/db";
 
 import { DATABASE } from "../database/database.module.js";
+import { isDemo } from "../demo/demo-config.js";
 import { isUuid } from "../validation/uuid.js";
 import { isToken, sessionCookie } from "./cookies.js";
 import { describeDevice } from "./device.js";
@@ -44,6 +45,8 @@ export interface Me {
   role: SessionMember["role"];
   /** Whether "Proteja sua conta com a digital" is done (plan section 6). */
   hasPasskey: boolean;
+  /** Only in the demo: the app hides what the demo turns off. */
+  demo?: true;
 }
 
 /**
@@ -98,6 +101,7 @@ export class SessionsController {
       name: member.name,
       role: member.role,
       hasPasskey: passkeys.length > 0,
+      ...(isDemo(process.env) && { demo: true as const }),
     };
   }
 

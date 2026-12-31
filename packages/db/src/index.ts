@@ -39,6 +39,7 @@ export {
   type DemoSeed,
   type DemoSeedOptions,
 } from "./demo-seed.js";
+export { countDemoPartnershipsSince, openDemoSession } from "./demo-session.js";
 export {
   currentProject,
   ExpenseRefused,

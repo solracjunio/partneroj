@@ -31,6 +31,8 @@ export interface DemoSeed {
   ballotId: string;
 }
 
+export const DEMO_PARTNERSHIP_NAME = "Obra Exemplo";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function daysBefore(today: string, days: number): string {
@@ -50,7 +52,7 @@ export async function seedDemoPartnership(
   { today, saveReceipt }: DemoSeedOptions,
 ): Promise<DemoSeed> {
   const partnership = await createPartnership(db, {
-    name: "Obra Exemplo",
+    name: DEMO_PARTNERSHIP_NAME,
     members: [
       { name: "Ana (exemplo)", role: "admin" },
       { name: "Bruno (exemplo)", role: "admin" },

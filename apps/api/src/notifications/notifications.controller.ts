@@ -23,6 +23,7 @@ import {
 
 import { CurrentMember, SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../database/database.module.js";
+import { NotInDemoGuard } from "../demo/not-in-demo.guard.js";
 import { ZodBody } from "../validation/zod-body.pipe.js";
 import { VAPID_PUBLIC_KEY } from "./vapid.js";
 
@@ -50,6 +51,7 @@ export class NotificationsController {
 
   /** "Ativar avisos": stores (or renews) this phone's subscription. */
   @Put("subscription")
+  @UseGuards(NotInDemoGuard)
   @HttpCode(204)
   async subscribe(
     @CurrentMember() member: SessionMember,

@@ -6,6 +6,8 @@ import { BalancesModule } from "./balances/balances.module.js";
 import { BallotsModule } from "./ballots/ballots.module.js";
 import { ChoicesModule } from "./choices/choices.module.js";
 import { DatabaseModule } from "./database/database.module.js";
+import { isDemo } from "./demo/demo-config.js";
+import { DemoModule } from "./demo/demo.module.js";
 import { DocsModule } from "./docs/docs.module.js";
 import { EntriesModule } from "./entries/entries.module.js";
 import { FeedModule } from "./feed/feed.module.js";
@@ -34,6 +36,8 @@ import { SettlementsModule } from "./settlements/settlements.module.js";
     ReceiptsModule,
     ReportsModule,
     SettlementsModule,
+    // Read as the API starts: outside the demo these routes don't exist.
+    ...(isDemo(process.env) ? [DemoModule] : []),
   ],
   controllers: [HealthController],
 })

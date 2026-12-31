@@ -15,6 +15,7 @@ import {
 
 import { CurrentMember, SessionGuard } from "../auth/session.guard.js";
 import { DATABASE } from "../database/database.module.js";
+import { isDemo } from "../demo/demo-config.js";
 
 @Controller("projects/current")
 @UseGuards(SessionGuard)
@@ -29,6 +30,6 @@ export class CurrentProjectController {
   ): Promise<CurrentProject> {
     const current = await currentProject(this.db, member.partnershipId);
     if (current === null) throw new NotFoundException("no_project");
-    return current;
+    return isDemo(process.env) ? { ...current, receiptsOff: true } : current;
   }
 }

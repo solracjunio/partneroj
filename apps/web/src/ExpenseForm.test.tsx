@@ -96,6 +96,17 @@ const save = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole("button", { name: "Salvar" }));
 
 describe("Fiz um gasto", () => {
+  it("asks for no photo where the server takes none, as in the demo", async () => {
+    expenseServer({ status: 200, body: { ...current, receiptsOff: true } });
+    const user = await open();
+    expect(screen.queryByText(/comprovante|foto/i)).toBeNull();
+    await fill(user);
+    await save(user);
+
+    await screen.findByRole("heading", { name: "Gasto salvo." });
+    expect(screen.queryByText(/comprovante/i)).toBeNull();
+  });
+
   it("saves the expense in cents, today, with a key, and says so", async () => {
     const server = expenseServer();
     const user = await open();

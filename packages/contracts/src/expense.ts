@@ -95,6 +95,8 @@ export interface CurrentProject {
   /** Only a construction project has a settlement. */
   project: { id: string; name: string; kind: "construction" | "ongoing" };
   categories: { id: string; name: string }[];
+  /** The server takes no receipt file, as in the demo. */
+  receiptsOff?: true;
 }
 
 /**
