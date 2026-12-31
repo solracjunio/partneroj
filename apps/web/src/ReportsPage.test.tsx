@@ -9,6 +9,11 @@ import { fakeServer, stubDisplayMode } from "./testing";
 const project = { id: "01a1c25b-7bf8-7cea-b37d-5194960ba9a0", name: "Casa" };
 const byCategory = "GET /api/projects/current/reports/categories";
 const monthly = "GET /api/projects/current/reports/monthly";
+const usage = "GET /api/reports/usage";
+const me = (role: "admin" | "partner") => ({
+  status: 200,
+  body: { name: "João", role, memberId: project.id },
+});
 
 const categories = {
   project,
@@ -44,6 +49,7 @@ afterEach(() => {
 
 function server(routes: Parameters<typeof fakeServer>[0] = {}) {
   return fakeServer({
+    "GET /api/me": me("partner"),
     [byCategory]: { status: 200, body: categories },
     [monthly]: { status: 200, body: months },
     ...routes,
@@ -104,6 +110,32 @@ it("says so in each list of a project without entries", async () => {
   expect(
     within(await section("Fluxo mensal")).getByText("Nenhum movimento ainda."),
   ).toBeDefined();
+});
+
+it("shows an admin how much the partnership used the app", async () => {
+  server({
+    "GET /api/me": me("admin"),
+    [usage]: {
+      status: 200,
+      body: { entryCount: 12, expenseCents: "125750", monthCount: 3 },
+    },
+  });
+  open();
+
+  expect(lines(await section("Uso · toda a sociedade"))).toEqual([
+    "Lançamentos12",
+    "Valor registrado em gastosR$ 1.257,50",
+    "Meses com lançamento3",
+  ]);
+});
+
+it("neither shows nor asks for the usage to who is not an admin", async () => {
+  const api = server();
+  open();
+
+  await section("Fluxo mensal");
+  expect(screen.queryByRole("region", { name: /^Uso/ })).toBeNull();
+  expect(api.sent(usage)).toEqual([]);
 });
 
 it("offers to try again without connection", async () => {
