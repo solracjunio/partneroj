@@ -67,3 +67,36 @@ jobs:
       - name: Coverage and mutation summary
         if: ${{ !cancelled() }}
         run: node .github/scripts/quality-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+  # The built app in a real browser, with the API in demo mode (e2e/). A job
+  # of its own: it has its own time limit, and reports apart from the rest.
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          # Keep in sync with devbox.json and the Node Docker images.
+          node-version: "26.15.1"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The browser of the installed Playwright, with its system libraries.
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm e2e
+
+      # The report with the trace of what failed.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
