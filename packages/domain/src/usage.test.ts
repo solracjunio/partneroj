@@ -48,6 +48,14 @@ describe("usageOf", () => {
     ).toEqual({ entryCount: 1, expenseTotal: 100n, monthCount: 1 });
   });
 
+  it("refuses an entry without an accrual day, naming it", () => {
+    expect(() =>
+      usageOf([
+        { id: "e9", type: "expense", amount: 1n, from: { partner: "A" } },
+      ]),
+    ).toThrow("entry e9 has no accrual day");
+  });
+
   it("is all zeros for an empty ledger", () => {
     expect(usageOf([])).toEqual({
       entryCount: 0,
