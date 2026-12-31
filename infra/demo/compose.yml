@@ -1,0 +1,87 @@
+# The portfolio demo (docs/bloco-6.md), a second project on the same VPS.
+# Brought up by infra/production/deploy.sh after production, and wiped every
+# night by reset.sh. Secrets come from .env next to this file (start from
+# .env.example); none of them is a production secret.
+#
+# It has its own database, volumes and network. Nothing here publishes a
+# port: the production Caddy reaches demo-api through the edge network,
+# which only those two are on. No worker and no VAPID keys: no push.
+name: partneroj-demo
+
+x-app:
+  &app # Built by the production compose file. Never pulled from a registry.
+  image: partneroj-app:latest
+  pull_policy: never
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # The VPS is shared with production: the demo must not take its memory.
+  mem_limit: 256m
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_USER: partneroj
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: partneroj
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U partneroj -d partneroj"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Runs on every `up`, then exits: migrations, app login, pg-boss.
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node", "packages/db/dist/prepare-cli.js"]
+    environment:
+      OWNER_DATABASE_URL: postgres://partneroj:${POSTGRES_PASSWORD:?}@postgres:5432/partneroj
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Not called `api`: the production Caddy is on both networks, and two
+  # services with one name would mix the two APIs up.
+  demo-api:
+    <<: *app
+    restart: unless-stopped
+    command: ["node", "apps/api/dist/main.js"]
+    environment:
+      DATABASE_URL: postgres://partneroj_api:${APP_DB_PASSWORD:?}@postgres:5432/partneroj
+      # The API only accepts DEMO_MODE on demo.* or localhost (ADR 0010).
+      PUBLIC_URL: https://${DEMO_DOMAIN:-demo.partneroj.com.br}
+      DEMO_MODE: "true"
+      UPLOADS_DIR: /uploads
+    volumes:
+      # A volume, unlike production: the nightly reset must erase it.
+      - uploads:/uploads
+    networks: [default, edge]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  # Created by the production compose file.
+  edge:
+    name: partneroj-demo-edge
+    external: true
+
+volumes:
+  postgres-data:
+  uploads:

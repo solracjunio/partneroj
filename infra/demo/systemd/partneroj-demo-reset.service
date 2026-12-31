@@ -1,0 +1,13 @@
+# Nightly reset of the demo (docs/operacao.md). Installed to
+# /etc/systemd/system/ and started by partneroj-demo-reset.timer.
+[Unit]
+Description=Partneroj demo reset (erases the demo and starts it again)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=solrac
+WorkingDirectory=/home/solrac/partneroj
+EnvironmentFile=/home/solrac/partneroj/infra/demo/.env
+ExecStart=/home/solrac/partneroj/infra/demo/reset.sh

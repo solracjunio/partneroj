@@ -37,6 +37,7 @@ O visitante é sócio, não administrador. Ele lança, contesta, vota e vê sald
 - **Sem worker.** A votação vencida já é encerrada na leitura.
 - **Os dados passam pelas funções do `db`,** as mesmas que a API usa, para as regras valerem também na semente.
 - **Limite de criação.** A rota tem limite por endereço e um teto de sociedades por dia, para um robô não encher o disco.
+- **Alerta de disco.** O visitante lança sem limite até o reset, e o disco é o mesmo da produção: o Uptime Kuma avisa quando ele passa de 80%.
 - **Reset diário.** Um timer apaga o banco e os arquivos da demo e sobe tudo de novo. Lançamento é imutável, então apagar linha por linha não é opção.
 
 ## Infraestrutura
@@ -57,7 +58,7 @@ Quem fechar um item marca a caixa e anota o número do PR aqui. Cada item com te
 
 - [x] **1. Semente da Obra Exemplo.** Só `db`, com os arquivos fictícios. Testar que os saldos fecham e que a votação fica esperando o voto do visitante.
 - [x] **2. Modo demo.** `api` e `web`: rota de visitante, botão, funções desligadas e ADR sobre o login sem passkey. [Roteiro](teste-manual-bloco-6-item-2.md).
-- [ ] **3. Infraestrutura da demo.** Compose, Caddy, deploy, reset diário, alerta no Uptime Kuma e `docs/operacao.md`.
+- [x] **3. Infraestrutura da demo.** Compose, Caddy, deploy, reset diário, alertas no Uptime Kuma e [`docs/operacao.md`](operacao.md#demo).
 - [ ] **4. Relatório de uso.** `db`, `contracts`, `api` e uma seção na tela de relatórios. Testar o acesso de outra sociedade e de quem não é administrador.
 - [ ] **5. Testes E2E.** Playwright no CI, com a API em modo demo: entrar, lançar um gasto e votar. Conferir cedo se o cookie `__Host-` funciona em `http://localhost`.
 - [ ] **6. README e vídeo.** Link da demo no topo, GIF e 3 bullets; stack atual no lugar da planejada. O vídeo de 60 a 90 s é gravado pelo autor.

@@ -1,0 +1,10 @@
+# Disk room of the VPS, reported to Uptime Kuma (docs/operacao.md).
+# Installed to /etc/systemd/system/, started by partneroj-disk-check.timer.
+[Unit]
+Description=Partneroj disk check
+
+[Service]
+Type=oneshot
+User=solrac
+EnvironmentFile=/home/solrac/partneroj/infra/demo/.env
+ExecStart=/home/solrac/partneroj/infra/demo/disk-check.sh

@@ -16,6 +16,8 @@ Como colocar o Partneroj no ar e mantê-lo funcionando. O stack de produção fi
 
 A API e o worker nunca usam o dono das tabelas. O papel `partneroj_app` não pode alterar nem apagar lançamentos e auditoria, nem desligar os triggers que protegem essas tabelas (migration `0006`). O superusuário pode, e isso está declarado no plano.
 
+A [demo](#demo) é um segundo projeto do Compose no mesmo servidor, sem portas próprias.
+
 Só o Caddy publica portas. Portas publicadas pelo Docker passam por cima do ufw, por isso nenhum outro serviço publica a sua.
 
 ## Primeiro deploy (uma vez)
@@ -61,7 +63,8 @@ O script, na VPS:
 2. constrói as imagens no próprio servidor, com os containers antigos ainda no ar;
 3. faz um **backup marcado `pre-deploy`**, imediatamente antes das migrations. Se o backup falhar, o deploy para aqui;
 4. roda o `migrate` e só sobe a API e o worker se ele terminar sem erro;
-5. espera a API responder `/health` e só então termina com sucesso.
+5. espera a API responder `/health`;
+6. sobe a [demo](#demo), se `infra/demo/.env` existir, e só então termina com sucesso. Se só a demo falhar, o script termina com erro, mas a produção já está no ar.
 
 Se o `migrate` falhar, os containers antigos continuam no ar e o script termina com erro. Para ver o motivo:
 
@@ -426,6 +429,69 @@ Os nomes dos menus abaixo são os da tradução para português e podem variar u
    ```sh
    sudo systemctl start partneroj-backup.service partneroj-restore-check.service
    ```
+
+## Demo
+
+`demo.partneroj.com.br` é a demo do portfólio ([bloco 6](bloco-6.md)), com dados fictícios. É o projeto `partneroj-demo` do Compose (`infra/demo/`):
+
+| Serviço | O que faz |
+| --- | --- |
+| `postgres` | O banco da demo, num volume próprio |
+| `migrate` | Prepara o banco a cada subida |
+| `demo-api` | A API em modo demo ([ADR 0010](adr/0010-login-de-visitante-na-demo.md)), com os comprovantes num volume próprio |
+
+Não há worker, chaves VAPID nem backup. O web é servido pelo Caddy da produção, que repassa o `/api` da demo para a `demo-api` pela rede `partneroj-demo-edge`. Só os dois estão nessa rede, e a demo não alcança o banco, os arquivos nem os segredos da produção. Cada serviço tem limite de 256 MB de memória.
+
+### Preparar (uma vez)
+
+1. Conferir a memória e o disco livres: `ssh partneroj 'free -h && df -h /'`. A demo parada usa perto de 110 MB.
+2. Criar no DNS o registro `demo`, com os mesmos IPv4 e IPv6 do domínio principal. Sem ele, o Caddy não consegue o certificado da demo (a produção não é afetada).
+3. Criar o `.env` da demo, com senhas próprias:
+
+   ```sh
+   ssh partneroj
+   cd ~/partneroj && git fetch && git checkout --detach origin/main
+   cd infra/demo
+   { echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
+     echo "APP_DB_PASSWORD=$(openssl rand -hex 32)"; } > .env
+   chmod 600 .env
+   ```
+
+4. Fazer o [deploy](#deploy), do seu computador.
+5. No painel do Uptime Kuma ([como abrir](#abrir-o-painel)), criar três monitores:
+   - **HTTP(s)**, nome `Demo`, URL `https://demo.partneroj.com.br/api/demo`, intervalo 60 s, **5 tentativas** (o reset deixa a API fora por cerca de um minuto);
+   - **Push**, nome `Reset da demo`, intervalo de heartbeat `93600` (26 h);
+   - **Push**, nome `Disco`, intervalo de heartbeat `10800` (3 h).
+6. Pôr as URLs dos dois monitores Push no `.env` da demo. Os timers rodam no servidor, fora do Docker, por isso o host é `127.0.0.1`:
+
+   ```sh
+   DEMO_RESET_PUSH_URL=http://127.0.0.1:3001/api/push/<token do reset>
+   DISK_PUSH_URL=http://127.0.0.1:3001/api/push/<token do disco>
+   ```
+
+7. Instalar os timers e rodar os dois uma vez:
+
+   ```sh
+   sudo cp ~/partneroj/infra/demo/systemd/partneroj-* /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now partneroj-demo-reset.timer partneroj-disk-check.timer
+   sudo systemctl start partneroj-demo-reset.service partneroj-disk-check.service
+   ```
+
+### Conferir depois do primeiro deploy
+
+1. `https://partneroj.com.br` continua entrando com a digital, e `https://partneroj.com.br/api/demo` responde 404.
+2. Numa janela anônima do celular, abrir `https://demo.partneroj.com.br`, tocar em **Entrar como visitante** e chegar aos saldos em até 30 segundos.
+3. Lançar um gasto, rodar `sudo systemctl start partneroj-demo-reset.service` e recarregar a página: a sessão acabou e o app volta à primeira tela.
+4. Os três monitores ficam verdes.
+
+### Reset diário
+
+Às **04:30** (Brasília), depois do backup da produção, o `partneroj-demo-reset.timer` roda `infra/demo/reset.sh`: apaga o banco e os arquivos da demo (`down --volumes`) e sobe tudo de novo. Para zerar na hora, `sudo systemctl start partneroj-demo-reset.service`; o motivo de uma falha está em `journalctl -u partneroj-demo-reset`.
+
+### Alerta de disco
+
+O visitante pode lançar sem limite até o reset, e o disco é o mesmo da produção. De hora em hora, `infra/demo/disk-check.sh` avisa o Kuma, que alerta quando o disco passa de **80%** (`DISK_LIMIT_PERCENT` no `.env` da demo muda o limite). Se o alerta vier da demo, rode o reset.
 
 ## Chaves do Web Push (VAPID)
 
