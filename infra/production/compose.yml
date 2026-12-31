@@ -103,6 +103,8 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+    # demo-edge reaches the demo API (infra/demo), and nothing else of it.
+    networks: [default, demo-edge]
     volumes:
       - caddy-data:/data
       - caddy-config:/config
@@ -162,6 +164,10 @@ services:
       - "127.0.0.1:3001:3001"
     volumes:
       - uptime-kuma-data:/app/data
+
+networks:
+  demo-edge:
+    name: partneroj-demo-edge
 
 volumes:
   uptime-kuma-data:

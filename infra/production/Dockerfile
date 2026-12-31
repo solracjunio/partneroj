@@ -37,6 +37,9 @@ COPY --from=build /repo/packages/domain/dist packages/domain/dist
 COPY --from=build /repo/packages/db/dist packages/db/dist
 # runMigrations() reads the SQL files next to dist.
 COPY packages/db/drizzle packages/db/drizzle
+# The demo mounts a volume here (infra/demo/compose.yml), and a new volume
+# takes the owner of this folder. Production mounts a host folder instead.
+RUN mkdir /uploads && chown node:node /uploads
 USER node
 # Each service in compose.yml sets its own command.
 

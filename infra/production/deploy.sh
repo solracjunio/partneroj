@@ -44,8 +44,18 @@ fi
 # --wait: returns only when the API is healthy, or fails if the migrate
 # step or a health check fails.
 $compose up --detach --wait --wait-timeout 300 --remove-orphans
-docker image prune --force >/dev/null
 $compose ps
+
+# The demo (infra/demo), only once its .env exists. Production is already up:
+# a failure here still ends the deploy with an error.
+if [ -f infra/demo/.env ]; then
+  demo="docker compose -p partneroj-demo -f infra/demo/compose.yml"
+  $demo up --detach --wait --wait-timeout 300 --remove-orphans </dev/null
+  $demo ps
+else
+  echo "no infra/demo/.env: demo skipped"
+fi
+docker image prune --force >/dev/null
 echo "deploy finished"
 REMOTE
 )
