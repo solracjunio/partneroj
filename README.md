@@ -15,6 +15,10 @@
   <img src="docs/demo.gif" alt="A visitor enters the demo, records an expense and casts the vote that closes a ballot" width="320" />
 </p>
 
+**Watch the 80-second tour** (no sound, captions in English):
+
+https://github.com/user-attachments/assets/ced96aaf-5146-4c1e-b82f-9285446643f1
+
 An open-source API and web app for business partners to manage a shared venture together: expenses with receipts, a notification to everyone on every entry, voting to dispute an entry, and a final settlement based on each partner's share.
 
 Its first real use is the construction of a house shared by three partners, starting in January 2027.
