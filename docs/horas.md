@@ -101,6 +101,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 31/12/2026 | 6 | 0,52 h* | Item 6 do bloco 6: README com o link da demo, GIF e stack atual (PR #215). Tempo estimado pelo log da sessão | Sim |
 | 01/01/2027 | 6 | 0,44 h* | Item 6 do bloco 6: pedido do vídeo, conferência do resultado e vídeo no README (PR #216). Tempo estimado pelo log da sessão, sem a produção do vídeo, feita por outro agente | Sim |
 | 01/01/2027 | 6 | 0,25 h* | Fechamento do bloco: produção e demo conferidas de fora, hotspots (nenhum arquivo a dividir), resumo de estudo e quiz do bloco (3/5; errou que o relatório de uso deixa de fora o lançamento estornado e o estorno, e que o teto diário da demo não tem trava, de propósito). Tempo estimado pelo log da sessão | Sim |
+| 01/01/2027 | 6 | 3,40 h* | Sessões do bloco 6 que se perderam e não estão nos logs: diferença entre as 8 h do bloco, total informado pelo desenvolvedor, e as 4,60 h das linhas acima. Sem divisão por item nem por dia | Sim |
 
 ## Total por bloco
 
@@ -115,7 +116,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 4. Lançamentos, votação e notificações | 40 h | 10,06 h |
 | 5. Registrar e corrigir lançamentos no app | — | 2,25 h |
 | 5B. Contas, relatórios e acerto no app | — | 2,51 h |
-| 6. Marco de portfólio | 18 h | 4,60 h |
+| 6. Marco de portfólio | 18 h | 8,00 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 12,03 h |
