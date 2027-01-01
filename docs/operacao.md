@@ -346,7 +346,7 @@ Só em caso de perda: servidor novo, banco corrompido ou migration que estragou 
 
 ### Zerar o banco (antes de começar a usar de verdade)
 
-Enquanto o app é testado com dados fictícios, a produção acumula sociedades e lançamentos de teste. A auditoria só aceita inserção, então eles não podem ser apagados pelo caminho normal. Antes de entrar com os dados reais, o banco é recriado vazio. Isso foi feito uma vez em 09/11/2026.
+Enquanto o app é testado com dados fictícios, a produção acumula sociedades e lançamentos de teste. A auditoria só aceita inserção, então eles não podem ser apagados pelo caminho normal. Antes de entrar com os dados reais, o banco é recriado vazio. Isso foi feito uma vez em 09/11/2026. A próxima é no início do uso real: siga a ordem de [`v1.0.md`](v1.0.md).
 
 ```sh
 cd ~/partneroj

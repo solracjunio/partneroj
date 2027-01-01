@@ -6,7 +6,7 @@ Visão geral do projeto no [`README.md`](README.md); decisões em [`docs/adr/`](
 
 ## Bloco em andamento
 
-[Bloco 6](docs/bloco-6.md): marco de portfólio (demo, relatório de uso, testes E2E e README). Leia o desenho antes de começar e marque a caixa no PR que fechar um item.
+[v1.0](docs/v1.0.md): início do uso real, na primeira compra da obra (por volta de 31/01/2027). Não há código previsto. Nada é apagado na produção sem a autorização do desenvolvedor na hora.
 
 ## Fechamento de bloco
 
