@@ -92,6 +92,15 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 29/12/2026 | Manutenção | 0,27 h* | Divisão dos dois maiores hotspots da API, o controller de lançamentos e o documento OpenAPI, sem mudar o comportamento; deploy rodado pelo autor e conferido de fora (PR #204). Tempo estimado pelo log da sessão | Sim |
 | 29/12/2026 | 5B | 0,25 h* | Fechamento do bloco: deploy conferido de fora, hotspots, resumo de estudo e quiz do bloco (3/5; errou que o fluxo mensal usa a competência, não a data do pagamento, e que o desfazer grava um estorno de valor invertido que se anula na soma). Teste das telas novas no celular pendente. Tempo estimado pelo log da sessão | Sim |
 | 30/12/2026 | Manutenção | 1,90 h* | Visual novo do app: prévia da tela inicial aprovada antes do código; cores claras e escuras, fonte Inter e cards translúcidos em todas as telas, com teste de contraste (PR #206); tela inicial com o saldo no topo e os links em grupos com ícones coloridos (PR #207); deploys rodados pelo autor e conferidos de fora. Inclui 1 h de busca de referências visuais, informada pelo desenvolvedor; o resto (0,90 h) estimado pelo log da sessão. Teste no celular pendente | Sim, menos na busca de referências |
+| 30/12/2026 | 6 | 0,15 h* | Desenho do bloco 6: demo pública, relatório de uso, testes E2E e README, em `docs/bloco-6.md` (PR #209). Tempo estimado pelo log da sessão | Sim |
+| 31/12/2026 | 6 | 0,33 h* | Item 1 do bloco 6: semente da Obra Exemplo, criada pelas mesmas funções do `db` que a API usa, com a votação à espera do visitante (PR #210). Tempo estimado pelo log da sessão | Sim |
+| 31/12/2026 | 6 | 0,40 h* | Item 2 do bloco 6: modo demo na API e no app, com entrada de visitante, limites e funções desligadas; ADR 0010 (PR #211). Tempo estimado pelo log da sessão | Sim |
+| 31/12/2026 | 6 | 1,33 h* | Item 3 do bloco 6: infraestrutura da demo, com banco e arquivos próprios, reset diário e alertas (PR #212); DNS, `.env` e deploy feitos pelo autor, demo conferida de fora e testada no celular. Tempo estimado pelo log da sessão | Sim |
+| 31/12/2026 | 6 | 0,73 h* | Item 4 do bloco 6: relatório de uso, só para o administrador (PR #213); deploy e teste da tela pelo autor. Tempo estimado pelo log da sessão | Sim |
+| 31/12/2026 | 6 | 0,45 h* | Item 5 do bloco 6: teste E2E com Playwright no CI, da entrada do visitante ao voto (PR #214). Tempo estimado pelo log da sessão | Sim |
+| 31/12/2026 | 6 | 0,52 h* | Item 6 do bloco 6: README com o link da demo, GIF e stack atual (PR #215). Tempo estimado pelo log da sessão | Sim |
+| 01/01/2027 | 6 | 0,44 h* | Item 6 do bloco 6: pedido do vídeo, conferência do resultado e vídeo no README (PR #216). Tempo estimado pelo log da sessão, sem a produção do vídeo, feita por outro agente | Sim |
+| 01/01/2027 | 6 | 0,25 h* | Fechamento do bloco: produção e demo conferidas de fora, hotspots (nenhum arquivo a dividir), resumo de estudo e quiz do bloco (3/5; errou que o relatório de uso deixa de fora o lançamento estornado e o estorno, e que o teto diário da demo não tem trava, de propósito). Tempo estimado pelo log da sessão | Sim |
 
 ## Total por bloco
 
@@ -106,6 +115,7 @@ As linhas marcadas com * foram estimadas, pelos logs das sessões com a IA ou pe
 | 4. Lançamentos, votação e notificações | 40 h | 10,06 h |
 | 5. Registrar e corrigir lançamentos no app | — | 2,25 h |
 | 5B. Contas, relatórios e acerto no app | — | 2,51 h |
+| 6. Marco de portfólio | 18 h | 4,60 h |
 | Infra de produção | 12 h | 4,25 h |
 | Versão para os sócios | 30 h | 18,25 h |
 | Manutenção (fora do plano) | — | 12,03 h |

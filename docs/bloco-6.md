@@ -61,7 +61,7 @@ Quem fechar um item marca a caixa e anota o número do PR aqui. Cada item com te
 - [x] **3. Infraestrutura da demo.** Compose, Caddy, deploy, reset diário, alertas no Uptime Kuma e [`docs/operacao.md`](operacao.md#demo).
 - [x] **4. Relatório de uso.** `db`, `contracts`, `api` e uma seção na tela de relatórios. Testar o acesso de outra sociedade e de quem não é administrador. [Roteiro](teste-manual-bloco-6-item-4.md).
 - [x] **5. Testes E2E.** Playwright no CI, com a API em modo demo: entrar, lançar um gasto e votar. Conferir cedo se o cookie `__Host-` funciona em `http://localhost`. (PR #214)
-- [x] **6. README e vídeo.** Link da demo no topo, GIF e 3 bullets; stack atual no lugar da planejada. O vídeo, de 80 s, foi produzido com IA a partir de gravações do app real na demo local. (README e GIF no PR #215.)
+- [x] **6. README e vídeo.** Link da demo no topo, GIF e 3 bullets; stack atual no lugar da planejada. O vídeo, de 80 s, foi produzido com IA a partir de gravações do app real na demo local. (README e GIF no PR #215; vídeo no PR #216.)
 
 ## Fora do bloco
 
