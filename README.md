@@ -4,7 +4,7 @@
 
 <h1 align="center">Partneroj</h1>
 
-> 🚧 Work in progress, started in November 2026.
+> **v1.0**, released in January 2027. Built since November 2026.
 
 <p align="center">
   <strong><a href="https://demo.partneroj.com.br">Try the live demo</a></strong><br />
