@@ -6,7 +6,7 @@ Visão geral do projeto no [`README.md`](README.md); decisões em [`docs/adr/`](
 
 ## Bloco em andamento
 
-[v1.0](docs/v1.0.md): início do uso real, na primeira compra da obra (por volta de 31/01/2027). Não há código previsto. Nada é apagado na produção sem a autorização do desenvolvedor na hora.
+Nenhum: o desenvolvimento da versão 1.0.0 está concluído. Falta a [entrada em uso](docs/v1.0.md), na primeira compra da obra (por volta de 31/01/2027). Daqui em diante, só correções e atualizações de segurança. Nada é apagado na produção sem a autorização do desenvolvedor na hora.
 
 ## Fechamento de bloco
 
